@@ -1,0 +1,164 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model User {
+  id            String         @id @default(cuid())
+  name          String
+  email         String         @unique
+  passwordHash  String
+  role          Role           @default(STUDENT)
+  studentId     String?        @unique
+  status        UserStatus     @default(PENDING)
+  program       String?
+  level         String?
+  phone         String?
+  address       String?
+  createdAt     DateTime       @default(now())
+  announcements Announcement[] @relation("AnnouncementAuthor")
+  auditLogs     AuditLog[]
+  duesRecords   DuesRecord[]
+  payments      Payment[]
+
+  @@map("users")
+}
+
+model DuesRecord {
+  id         String     @id @default(cuid())
+  userId     String
+  term       String
+  amountOwed Decimal    @db.Decimal(10, 2)
+  amountPaid Decimal    @default(0) @db.Decimal(10, 2)
+  status     DuesStatus @default(UNPAID)
+  createdAt  DateTime   @default(now())
+  user       User       @relation(fields: [userId], references: [id])
+  payments   Payment[]
+
+  @@map("dues_records")
+}
+
+model Payment {
+  id                String        @id @default(cuid())
+  userId            String?
+  duesRecordId      String?
+  amount            Decimal       @db.Decimal(10, 2)
+  paystackReference String        @unique
+  paymentType       PaymentType
+  donorName         String?
+  isAnonymous       Boolean       @default(false)
+  status            PaymentStatus @default(PENDING)
+  createdAt         DateTime      @default(now())
+  patron            Patron?
+  duesRecord        DuesRecord?   @relation(fields: [duesRecordId], references: [id])
+  user              User?         @relation(fields: [userId], references: [id])
+
+  @@map("payments")
+}
+
+model Announcement {
+  id        String   @id @default(cuid())
+  title     String
+  body      String
+  audience  Audience @default(PUBLIC)
+  createdBy String
+  createdAt DateTime @default(now())
+  author    User     @relation("AnnouncementAuthor", fields: [createdBy], references: [id])
+
+  @@map("announcements")
+}
+
+model Executive {
+  id           String  @id @default(cuid())
+  name         String
+  position     String
+  photoUrl     String?
+  quote        String?
+  displayOrder Int     @default(0)
+
+  @@map("executives")
+}
+
+model HistoryEntry {
+  id          String        @id @default(cuid())
+  title       String
+  body        String
+  year        String
+  photoUrl    String?
+  submittedBy String?
+  status      HistoryStatus @default(PENDING)
+  createdAt   DateTime      @default(now())
+
+  @@map("history_entries")
+}
+
+model Patron {
+  id           String     @id @default(cuid())
+  paymentId    String     @unique
+  displayName  String
+  tier         PatronTier
+  showPublicly Boolean    @default(true)
+  payment      Payment    @relation(fields: [paymentId], references: [id])
+
+  @@map("patrons")
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  actorId   String
+  action    String
+  target    String
+  timestamp DateTime @default(now())
+  actor     User     @relation(fields: [actorId], references: [id])
+
+  @@map("audit_logs")
+}
+
+enum Role {
+  STUDENT
+  ADMIN
+}
+
+enum UserStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum DuesStatus {
+  UNPAID
+  PARTIAL
+  PAID
+}
+
+enum PaymentType {
+  DUES
+  DONATION
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCESS
+  FAILED
+}
+
+enum Audience {
+  PUBLIC
+  STUDENTS
+}
+
+enum HistoryStatus {
+  PENDING
+  APPROVED
+}
+
+enum PatronTier {
+  BRONZE
+  SILVER
+  GOLD
+}
