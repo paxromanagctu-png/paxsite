@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import PaystackPop from "@paystack/inline-js";
 
 const QUICK_AMOUNTS = [50, 100, 200];
 
@@ -16,7 +15,7 @@ export default function DonateForm() {
 
   const effectiveAmount = customAmount ? Number(customAmount) : amount;
 
-  function handlePay(event) {
+  async function handlePay(event) {
     event.preventDefault();
     setMessage("");
 
@@ -32,6 +31,10 @@ export default function DonateForm() {
     }
 
     setStatus("processing");
+
+    // Loaded dynamically, at click time, so its module code never runs
+    // during Next.js's server-side prerender (where `window` doesn't exist).
+    const { default: PaystackPop } = await import("@paystack/inline-js");
 
     const popup = new PaystackPop();
     popup.newTransaction({
