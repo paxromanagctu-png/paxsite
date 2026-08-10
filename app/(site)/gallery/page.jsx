@@ -2,7 +2,8 @@ import { getGalleryMedia } from "@/lib/cloudinary";
 import GalleryHero from "@/components/GalleryHero";
 import GalleryAlbums from "@/components/GalleryAlbums";
 
-export const metadata = { title: "Gallery" };
+export const metadata = { title: "Gallery", description:
+    "Browse photos and videos from Pax Romana GCTU events, masses, and fellowship gatherings — moments of faith and community life on campus." };
 
 export default async function Page() {
   const media = await getGalleryMedia();

@@ -1,7 +1,9 @@
 import Link from "next/link";
 import NewsletterForm from "@/components/NewsletterForm";
 
-export const metadata = { title: "Spiritual Library" };
+export const metadata = { title: "Spiritual Library",
+  description:
+    "Prayers, devotional readings, and spiritual resources for Pax Romana GCTU members — including Legion of Mary prayers and curated Catholic texts." };
 
 export default function Page() {
   return (

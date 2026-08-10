@@ -1,4 +1,5 @@
-export const metadata = { title: "Announcements" };
+export const metadata = { title: "Announcements", description:
+    "Stay updated with the latest news, events, and announcements from Pax Romana GCTU." };
 
 export default function Page() {
   return (

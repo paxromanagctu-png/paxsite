@@ -1,6 +1,8 @@
 import Link from "next/link";
 
-export const metadata = { title: "About Us" };
+export const metadata = { title: "About Us",
+  description:
+    "Learn about Pax Romana GCTU's mission, history, and executive council — nurturing Catholic faith and academic excellence at GCTU." };
 
 export default function Page() {
   return (

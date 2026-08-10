@@ -1,6 +1,8 @@
 import DonateForm from "@/components/DonateForm";
 
-export const metadata = { title: "Support Us" };
+export const metadata = { title: "Support Us",
+  description:
+    "Support the mission of Pax Romana GCTU through donations and dues — helping us continue fostering faith and fellowship on campus." };
 
 export default function Page() {
   return (

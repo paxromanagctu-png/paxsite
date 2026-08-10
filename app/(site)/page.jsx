@@ -1,7 +1,9 @@
 import Link from "next/link";
 import HeroSlideshow from "@/components/HeroSlideshow"; 
 
-export const metadata = { title: "Home" };
+export const metadata = { title: "Home" ,
+  description:
+    "Pax Romana GCTU is the Catholic students' community at Ghana Communication Technology University, united in faith, academic excellence, and purposeful fellowship."};
 
 export default function Page() {
   return (

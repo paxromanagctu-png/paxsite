@@ -1,4 +1,6 @@
-export const metadata = { title: "Contact Us" };
+export const metadata = { title: "Contact Us" ,
+  description:
+    "Get in touch with Pax Romana GCTU — reach out with questions, prayer requests, or to learn more about joining our community."};
 
 export default function Page() {
   return (
