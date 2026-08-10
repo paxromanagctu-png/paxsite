@@ -6,16 +6,20 @@ import { usePathname } from "next/navigation";
 const links = [
   { href: "/", label: "Home" },
   { href: "/about", label: "About" },
-  { href: "/announcements", label: "Announcements" },
+  { href: "/announcements", label: "Events" },
+  { href: "/library", label: "Library" },
   { href: "/gallery", label: "Gallery" },
   { href: "/portal/student", label: "Portal" },
+  
 ];
 
 const mobileLinks = [
   { href: "/", label: "Home", icon: "home" },
   { href: "/about", label: "About", icon: "info" },
+  { href: "/library", label: "Library", icon: "book" },
   { href: "/gallery", label: "Gallery", icon: "event" },
   { href: "/portal/student", label: "Portal", icon: "account_circle" },
+  
 ];
 
 export default function Navbar() {
@@ -58,7 +62,7 @@ export default function Navbar() {
             href="/support-us"
             className="bg-primary text-on-primary font-label-md text-label-md uppercase tracking-wider px-6 py-3 rounded-full hover:bg-primary-container transition-colors active:scale-95 shrink-0"
           >
-            Donate
+            Support
           </Link>
         </div>
       </nav>

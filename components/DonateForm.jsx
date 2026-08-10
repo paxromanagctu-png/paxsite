@@ -1,0 +1,178 @@
+"use client";
+
+import { useState } from "react";
+import PaystackPop from "@paystack/inline-js";
+
+const QUICK_AMOUNTS = [50, 100, 200];
+
+export default function DonateForm() {
+  const [amount, setAmount] = useState(100);
+  const [customAmount, setCustomAmount] = useState("");
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [isAnonymous, setIsAnonymous] = useState(false);
+  const [status, setStatus] = useState("idle"); // idle | processing | success | error
+  const [message, setMessage] = useState("");
+
+  const effectiveAmount = customAmount ? Number(customAmount) : amount;
+
+  function handlePay(event) {
+    event.preventDefault();
+    setMessage("");
+
+    if (!effectiveAmount || effectiveAmount <= 0) {
+      setStatus("error");
+      setMessage("Please enter a valid amount.");
+      return;
+    }
+    if (!email) {
+      setStatus("error");
+      setMessage("Email address is required for the payment receipt.");
+      return;
+    }
+
+    setStatus("processing");
+
+    const popup = new PaystackPop();
+    popup.newTransaction({
+      key: process.env.NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY,
+      email,
+      amount: Math.round(effectiveAmount * 100), // GHS -> pesewas
+      currency: "GHS",
+      metadata: { name: isAnonymous ? "Anonymous" : name },
+      onSuccess: (transaction) => {
+        fetch("/api/payments/verify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            reference: transaction.reference,
+            type: "donation",
+            name,
+            email,
+            isAnonymous,
+          }),
+        })
+          .then((res) => res.json())
+          .then((data) => {
+            if (data.error) throw new Error(data.error);
+            setStatus("success");
+            setMessage("Thank you for your generous gift!");
+          })
+          .catch((err) => {
+            setStatus("error");
+            setMessage(
+              err.message || "Payment succeeded but couldn't be recorded. Please contact us."
+            );
+          });
+      },
+      onCancel: () => {
+        setStatus("idle");
+      },
+    });
+  }
+
+  return (
+    <form className="space-y-stack-md" onSubmit={handlePay}>
+      <div className="grid grid-cols-3 gap-3">
+        {QUICK_AMOUNTS.map((amt) => (
+          <button
+            key={amt}
+            type="button"
+            onClick={() => {
+              setAmount(amt);
+              setCustomAmount("");
+            }}
+            className={
+              amount === amt && !customAmount
+                ? "bg-primary border border-primary rounded-lg py-3 font-label-md text-label-md text-secondary-container transition-colors shadow-sm"
+                : "border border-outline-variant rounded-lg py-3 font-label-md text-label-md text-primary hover:bg-surface-container-low transition-colors"
+            }
+          >
+            GHS {amt}
+          </button>
+        ))}
+      </div>
+
+      <div>
+        <label className="block font-label-md text-label-md text-on-surface mb-2 uppercase">
+          Custom Amount (GHS)
+        </label>
+        <input
+          className="w-full bg-surface-container-low border border-outline-variant rounded-lg px-4 py-3 font-body-md text-body-md text-on-surface focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all"
+          placeholder="Enter amount"
+          type="number"
+          min="1"
+          value={customAmount}
+          onChange={(e) => setCustomAmount(e.target.value)}
+        />
+      </div>
+
+      <div className="space-y-4">
+        <div>
+          <label className="block font-label-md text-label-md text-on-surface mb-2 uppercase">
+            Full Name
+          </label>
+          <input
+            className="w-full bg-surface-container-low border border-outline-variant rounded-lg px-4 py-3 font-body-md text-body-md text-on-surface focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all"
+            placeholder="John Doe"
+            type="text"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            required={!isAnonymous}
+            disabled={isAnonymous}
+          />
+        </div>
+        <div>
+          <label className="block font-label-md text-label-md text-on-surface mb-2 uppercase">
+            Email Address
+          </label>
+          <input
+            className="w-full bg-surface-container-low border border-outline-variant rounded-lg px-4 py-3 font-body-md text-body-md text-on-surface focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all"
+            placeholder="john@example.com"
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+          />
+        </div>
+      </div>
+
+      <div className="flex items-center space-x-3 py-2">
+        <input
+          className="w-5 h-5 rounded border-outline-variant text-primary focus:ring-primary bg-surface-container-low"
+          id="anonymous"
+          type="checkbox"
+          checked={isAnonymous}
+          onChange={(e) => setIsAnonymous(e.target.checked)}
+        />
+        <label
+          className="font-body-sm text-body-sm text-on-surface-variant cursor-pointer"
+          htmlFor="anonymous"
+        >
+          Give anonymously
+        </label>
+      </div>
+
+      {message && (
+        <p
+          className={`font-body-sm text-body-sm ${
+            status === "success" ? "text-primary" : "text-error"
+          }`}
+        >
+          {message}
+        </p>
+      )}
+
+      <button
+        className="w-full bg-primary text-secondary-container font-label-md text-label-md uppercase tracking-wider py-4 rounded-full transition-all hover:bg-primary/90 active:scale-[0.98] shadow-md flex justify-center items-center space-x-2 disabled:opacity-60"
+        type="submit"
+        disabled={status === "processing"}
+      >
+        <span>{status === "processing" ? "Processing..." : `Give GHS ${effectiveAmount || 0} Now`}</span>
+        <span className="material-symbols-outlined" style={{ fontSize: "20px" }}>
+          volunteer_activism
+        </span>
+      </button>
+    </form>
+  );
+}

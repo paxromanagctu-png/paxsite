@@ -10,6 +10,7 @@
     "migrate": "dotenv -e .env.local -- npx prisma migrate dev"
   },
   "dependencies": {
+    "@paystack/inline-js": "^2.24.0",
     "@prisma/client": "^6.19.3",
     "bcrypt": "^6.0.0",
     "bcryptjs": "^3.0.3",

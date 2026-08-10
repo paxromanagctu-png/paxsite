@@ -1,3 +1,5 @@
+import DonateForm from "@/components/DonateForm";
+
 export const metadata = { title: "Support Us" };
 
 export default function Page() {
@@ -28,110 +30,7 @@ export default function Page() {
 <div className="bg-surface-container-lowest shadow-[0px_10px_30px_rgba(26,43,76,0.12)] rounded-xl p-stack-md lg:p-[40px] border border-surface-variant">
 <h2 className="font-headline-md text-headline-md text-primary mb-stack-sm">Make a Donation</h2>
 <p className="font-body-sm text-body-sm text-on-surface-variant mb-stack-md">Select an amount or enter a custom contribution.</p>
-<form className="space-y-stack-md">
-
-<div className="grid grid-cols-3 gap-3">
-<button className="border border-outline-variant rounded-lg py-3 font-label-md text-label-md text-primary hover:bg-surface-container-low transition-colors" type="button">
-                                GHS 50
-                            </button>
-<button className="bg-primary border border-primary rounded-lg py-3 font-label-md text-label-md text-secondary-container transition-colors shadow-sm" type="button">
-                                GHS 100
-                            </button>
-<button className="border border-outline-variant rounded-lg py-3 font-label-md text-label-md text-primary hover:bg-surface-container-low transition-colors" type="button">
-                                GHS 200
-                            </button>
-</div>
-
-<div>
-<label className="block font-label-md text-label-md text-on-surface mb-2 uppercase">Custom Amount (GHS)</label>
-<input className="w-full bg-surface-container-low border border-outline-variant rounded-lg px-4 py-3 font-body-md text-body-md text-on-surface focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all" placeholder="Enter amount" type="number"/>
-</div>
-
-<div className="space-y-4">
-<div>
-<label className="block font-label-md text-label-md text-on-surface mb-2 uppercase">Full Name</label>
-<input className="w-full bg-surface-container-low border border-outline-variant rounded-lg px-4 py-3 font-body-md text-body-md text-on-surface focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all" placeholder="John Doe" type="text"/>
-</div>
-<div>
-<label className="block font-label-md text-label-md text-on-surface mb-2 uppercase">Email Address</label>
-<input className="w-full bg-surface-container-low border border-outline-variant rounded-lg px-4 py-3 font-body-md text-body-md text-on-surface focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all" placeholder="john@example.com" type="email"/>
-</div>
-</div>
-
-<div className="flex items-center space-x-3 py-2">
-<input className="w-5 h-5 rounded border-outline-variant text-primary focus:ring-primary bg-surface-container-low" id="anonymous" type="checkbox"/>
-<label className="font-body-sm text-body-sm text-on-surface-variant cursor-pointer" htmlFor="anonymous">Give anonymously (Hide my name from Patrons list)</label>
-</div>
-
-<button className="w-full bg-primary text-secondary-container font-label-md text-label-md uppercase tracking-wider py-4 rounded-full transition-all hover:bg-primary/90 active:scale-[0.98] shadow-md flex justify-center items-center space-x-2" type="submit">
-<span>Give Now</span>
-<span className="material-symbols-outlined" style={{fontSize: "20px"}}>volunteer_activism</span>
-</button>
-</form>
-</div>
-</div>
-</section>
-
-<section className="bg-surface-container-low py-stack-lg border-t border-surface-variant">
-<div className="px-container-padding-mobile md:px-container-padding-desktop max-w-[1200px] mx-auto">
-<div className="text-center mb-stack-lg">
-<h2 className="font-headline-lg text-headline-lg text-primary mb-2">Our Patrons</h2>
-<p className="font-body-md text-body-md text-on-surface-variant max-w-2xl mx-auto">
-                        We are deeply grateful to the alumni, friends, and families whose unwavering support sustains our community.
-                    </p>
-</div>
-<div className="grid grid-cols-1 md:grid-cols-3 gap-stack-md">
-
-<div className="bg-surface-container-lowest rounded-xl p-stack-md shadow-sm border border-secondary/30 relative overflow-hidden flex flex-col">
-<div className="absolute top-0 right-0 p-4 opacity-10">
-<span className="material-symbols-outlined text-secondary" style={{fontSize: "64px"}}>workspace_premium</span>
-</div>
-<h3 className="font-headline-md text-headline-md text-secondary mb-stack-sm flex items-center space-x-2">
-<span className="w-2 h-2 bg-secondary rounded-full"></span>
-<span>Gold Patrons</span>
-</h3>
-<ul className="space-y-3 font-body-sm text-body-sm text-on-surface">
-<li>Dr. Emmanuel Kwame</li>
-<li>The Mensah Family</li>
-<li>Anonymous Donor</li>
-<li>Prof. Grace Osei</li>
-<li>St. Thomas Aquinas Parish</li>
-</ul>
-</div>
-
-<div className="bg-surface-container-lowest rounded-xl p-stack-md shadow-sm border border-outline-variant relative overflow-hidden flex flex-col">
-<div className="absolute top-0 right-0 p-4 opacity-5">
-<span className="material-symbols-outlined text-outline" style={{fontSize: "64px"}}>military_tech</span>
-</div>
-<h3 className="font-headline-md text-headline-md text-on-primary-fixed-variant mb-stack-sm flex items-center space-x-2">
-<span className="w-2 h-2 bg-on-primary-fixed-variant rounded-full"></span>
-<span>Silver Patrons</span>
-</h3>
-<ul className="space-y-3 font-body-sm text-body-sm text-on-surface-variant">
-<li>Kwabena Asamoah</li>
-<li>Juliet Amoah</li>
-<li>Pax Romana Alumni '18</li>
-<li>David Nartey</li>
-<li>Anonymous (2)</li>
-</ul>
-</div>
-
-<div className="bg-surface-container-lowest rounded-xl p-stack-md shadow-sm border border-outline-variant/50 relative overflow-hidden flex flex-col">
-<div className="absolute top-0 right-0 p-4 opacity-5">
-<span className="material-symbols-outlined text-tertiary" style={{fontSize: "64px"}}>stars</span>
-</div>
-<h3 className="font-headline-md text-headline-md text-tertiary mb-stack-sm flex items-center space-x-2">
-<span className="w-2 h-2 bg-tertiary rounded-full"></span>
-<span>Bronze Patrons</span>
-</h3>
-<ul className="space-y-3 font-body-sm text-body-sm text-on-surface-variant">
-<li>Sarah Boateng</li>
-<li>Class of 2022</li>
-<li>Michael Addo</li>
-<li>Esi Agyeman</li>
-<li>Various Contributors</li>
-</ul>
-</div>
+<DonateForm />
 </div>
 </div>
 </section>

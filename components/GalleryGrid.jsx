@@ -1,15 +1,15 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 
 const categories = ["all", "spiritual", "social", "academic"];
 
 export default function GalleryGrid({ media }) {
   const [filter, setFilter] = useState("all");
+  const [lightboxItem, setLightboxItem] = useState(null);
 
   const filtered = filter === "all" ? media : media.filter((m) => m.category === filter);
 
-  // Group by eventName so it renders like your old "2024 Activities" / "Annual Harvest" sections
   const grouped = useMemo(() => {
     const groups = {};
     filtered.forEach((item) => {
@@ -19,6 +19,20 @@ export default function GalleryGrid({ media }) {
     });
     return groups;
   }, [filtered]);
+
+  // Close lightbox on Escape, lock page scroll while it's open
+  useEffect(() => {
+    if (!lightboxItem) return;
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") setLightboxItem(null);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.body.style.overflow = "";
+    };
+  }, [lightboxItem]);
 
   return (
     <>
@@ -49,17 +63,26 @@ export default function GalleryGrid({ media }) {
             </h2>
             <div className="masonry-grid">
               {items.map((item) => (
-                <div
+                <button
                   key={item.publicId}
-                  className="masonry-item relative group rounded-xl overflow-hidden shadow-[0px_4px_20px_rgba(26,43,76,0.06)]"
+                  onClick={() => setLightboxItem(item)}
+                  onContextMenu={(e) => e.preventDefault()}
+                  className="masonry-item relative group rounded-xl overflow-hidden shadow-[0px_4px_20px_rgba(26,43,76,0.06)] text-left cursor-zoom-in"
                 >
                   {item.resourceType === "video" ? (
-                    <video src={item.src} className="w-full h-auto object-cover" controls muted />
+                    <video
+                      src={item.src}
+                      className="w-full h-auto object-cover"
+                      muted
+                      onContextMenu={(e) => e.preventDefault()}
+                      controlsList="nodownload"
+                    />
                   ) : (
                     <img
                       className="w-full h-auto object-cover transform group-hover:scale-105 transition-transform duration-500"
                       alt={item.caption || eventName}
                       src={item.src}
+                      draggable={false}
                     />
                   )}
                   <div className="absolute inset-0 bg-gradient-to-t from-primary/80 via-primary/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col justify-end p-stack-sm">
@@ -70,11 +93,53 @@ export default function GalleryGrid({ media }) {
                       <h3 className="font-headline-sm text-headline-sm text-on-primary">{item.caption}</h3>
                     )}
                   </div>
-                </div>
+                </button>
               ))}
             </div>
           </section>
         ))
+      )}
+
+      {lightboxItem && (
+        <div
+          className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-4 md:p-10"
+          onClick={() => setLightboxItem(null)}
+        >
+          <button
+            onClick={() => setLightboxItem(null)}
+            className="absolute top-4 right-4 md:top-6 md:right-6 text-white/80 hover:text-white w-10 h-10 flex items-center justify-center rounded-full bg-white/10 hover:bg-white/20 transition-colors"
+            aria-label="Close"
+          >
+            <span className="material-symbols-outlined">close</span>
+          </button>
+
+          <div
+            className="max-w-[90vw] max-h-[85vh] flex flex-col items-center"
+            onClick={(e) => e.stopPropagation()}
+            onContextMenu={(e) => e.preventDefault()}
+          >
+            {lightboxItem.resourceType === "video" ? (
+              <video
+                src={lightboxItem.src}
+                className="max-w-full max-h-[80vh] rounded-lg"
+                controls
+                controlsList="nodownload"
+                autoPlay
+                onContextMenu={(e) => e.preventDefault()}
+              />
+            ) : (
+              <img
+                src={lightboxItem.src}
+                alt={lightboxItem.caption || lightboxItem.eventName}
+                className="max-w-full max-h-[80vh] object-contain rounded-lg select-none"
+                draggable={false}
+              />
+            )}
+            {lightboxItem.caption && (
+              <p className="text-white/90 font-body-sm text-body-sm mt-3 text-center">{lightboxItem.caption}</p>
+            )}
+          </div>
+        </div>
       )}
     </>
   );
