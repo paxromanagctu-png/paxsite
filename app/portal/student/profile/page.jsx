@@ -1,6 +1,19 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import Link from "next/link";
+import { useSession } from "next-auth/react";
+import SecurityTip from "@/components/SecurityTip";
+
+const ghs = (n) => `GHS ${Number(n || 0).toLocaleString("en-GH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const longDate = (d) => (d ? new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : "");
+const monthYear = (d) => (d ? new Date(d).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" }) : "");
+function duesLine({ rate, balance, paidThrough }) {
+  if (balance > 0) return `You owe ${ghs(balance)} in dues`;
+  if (!rate) return "No dues to pay yet";
+  if (balance < 0) return `Paid ahead${paidThrough ? ` to ${paidThrough}` : ""}`;
+  return paidThrough ? `Dues paid to ${paidThrough}` : "Dues all paid";
+}
 
 const initialProfile = {
   fullName: "",
@@ -13,6 +26,7 @@ const initialProfile = {
 };
 
 export default function Page() {
+  const { update: updateSession } = useSession();
   const [profile, setProfile] = useState(initialProfile);
   const [draft, setDraft] = useState(initialProfile);
   const [editingInfo, setEditingInfo] = useState(false);
@@ -26,6 +40,9 @@ export default function Page() {
   const [pwdError, setPwdError] = useState("");
   const [pwdSuccess, setPwdSuccess] = useState(false);
   const [savingPwd, setSavingPwd] = useState(false);
+  const [infoError, setInfoError] = useState("");
+  const [contactError, setContactError] = useState("");
+  const [saved, setSaved] = useState("");
 
   useEffect(() => {
     async function fetchProfile() {
@@ -60,11 +77,14 @@ export default function Page() {
           level: draft.level,
         }),
       });
-      if (!response.ok) throw new Error("Failed saving profile");
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || "Couldn't save. Please try again.");
       setProfile((prev) => ({ ...prev, fullName: draft.fullName, program: draft.program, level: draft.level }));
       setEditingInfo(false);
+      setInfoError("");
+      setSaved("info");
     } catch (error) {
-      console.error(error);
+      setInfoError(error.message);
     } finally {
       setSavingInfo(false);
     }
@@ -82,11 +102,14 @@ export default function Page() {
           address: draft.address,
         }),
       });
-      if (!response.ok) throw new Error("Failed saving contact details");
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || "Couldn't save. Please try again.");
       setProfile((prev) => ({ ...prev, email: draft.email, phone: draft.phone, address: draft.address }));
       setEditingContact(false);
+      setContactError("");
+      setSaved("contact");
     } catch (error) {
-      console.error(error);
+      setContactError(error.message);
     } finally {
       setSavingContact(false);
     }
@@ -95,11 +118,13 @@ export default function Page() {
   const cancelInfo = () => {
     setDraft((prev) => ({ ...prev, fullName: profile.fullName, program: profile.program, level: profile.level }));
     setEditingInfo(false);
+    setInfoError("");
   };
 
   const cancelContact = () => {
     setDraft((prev) => ({ ...prev, email: profile.email, phone: profile.phone, address: profile.address }));
     setEditingContact(false);
+    setContactError("");
   };
 
   const toggleShow = (field) => {
@@ -135,8 +160,11 @@ export default function Page() {
         const body = await response.json().catch(() => ({}));
         throw new Error(body.message || "Failed updating password");
       }
+      // Keep this device signed in; other devices are signed out.
+      await updateSession?.({ passwordChanged: true });
       setPwd({ current: "", next: "", confirm: "" });
       setPwdSuccess(true);
+      setProfile((prev) => ({ ...prev, passwordChangedAt: new Date().toISOString() }));
     } catch (error) {
       setPwdError(error.message || "Something went wrong. Try again.");
     } finally {
@@ -160,282 +188,316 @@ export default function Page() {
     .join("");
 
   return (
-    <div className="flex-1 md:ml-64 p-container-padding-mobile md:p-container-padding-desktop max-w-[1200px] mx-auto w-full pb-20">
-      <header className="mb-stack-lg">
-        <h2 className="font-headline-lg-mobile md:font-headline-lg text-headline-lg-mobile md:text-headline-lg text-primary mb-2">
-          Profile
-        </h2>
-        <p className="font-body-md text-body-md text-on-surface-variant max-w-2xl">
-          Manage your personal details, contact information, and account security.
-        </p>
-      </header>
+    <div className="flex-1 min-w-0 md:ml-64 bg-background min-h-screen px-container-padding-mobile md:px-container-padding-desktop">
+      <div className="max-w-[1100px] mx-auto py-stack-lg pb-20">
+        <header className="mb-stack-md">
+          <h1 className="font-headline-lg-mobile md:font-headline-lg text-headline-lg-mobile md:text-headline-lg text-primary mb-2">Profile</h1>
+          <p className="font-body-md text-body-md text-on-surface-variant max-w-2xl">
+            Manage your personal details, contact information, and account security.
+          </p>
+        </header>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter">
-        <div className="lg:col-span-8 flex flex-col gap-stack-md">
-          {/* Personal information */}
-          <section className="bg-surface-container-lowest rounded-2xl p-6 shadow-[0px_4px_20px_rgba(26,43,76,0.04)] border border-outline-variant/20">
-            <div className="flex items-center justify-between mb-6">
-              <h3 className="font-headline-md text-headline-md text-primary flex items-center gap-2">
-                <span className="material-symbols-outlined text-secondary">badge</span>
-                Personal Information
-              </h3>
-              {!editingInfo && (
-                <button
-                  type="button"
-                  onClick={() => setEditingInfo(true)}
-                  className="flex items-center gap-1 font-label-md text-label-md text-primary hover:text-primary/80 transition-colors"
-                >
-                  <span className="material-symbols-outlined text-[18px]">edit</span>
-                  Edit
-                </button>
-              )}
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-              <div>
-                <label className="block font-label-md text-label-md text-primary mb-2">Full Name</label>
-                <input
-                  className="w-full bg-surface border border-outline-variant rounded-lg px-4 py-3 font-body-md text-on-background focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all disabled:bg-surface-container-low disabled:text-on-surface-variant"
-                  value={draft.fullName}
-                  onChange={(e) => updateDraft("fullName", e.target.value)}
-                  disabled={!editingInfo}
-                  type="text"
-                />
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter">
+          <div className="lg:col-span-8 flex flex-col gap-stack-md">
+            {/* Personal information */}
+            <section className="bg-surface-container-lowest rounded-xl p-6 soft-shadow border border-surface-variant">
+              <div className="flex items-center justify-between mb-6">
+                <h3 className="font-headline-sm text-headline-sm text-primary flex items-center gap-2">
+                  <span className="material-symbols-outlined text-secondary">badge</span>
+                  Personal Information
+                </h3>
+                {!editingInfo && (
+                  <button
+                    type="button"
+                    onClick={() => setEditingInfo(true)}
+                    className="flex items-center gap-1 font-label-md text-label-md text-primary hover:text-primary/80 transition-colors"
+                  >
+                    <span className="material-symbols-outlined text-[18px]">edit</span>
+                    Edit
+                  </button>
+                )}
               </div>
 
-              <div>
-                <label className="flex items-center gap-1 font-label-md text-label-md text-primary mb-2">
-                  Student ID
-                  <span className="material-symbols-outlined text-[14px] text-on-surface-variant">lock</span>
-                </label>
-                <input
-                  className="w-full bg-surface-container-low border border-outline-variant rounded-lg px-4 py-3 font-body-md text-on-surface-variant outline-none cursor-not-allowed"
-                  value={profile.studentId}
-                  disabled
-                  type="text"
-                />
-              </div>
-
-              <div>
-                <label className="block font-label-md text-label-md text-primary mb-2">Program</label>
-                <input
-                  className="w-full bg-surface border border-outline-variant rounded-lg px-4 py-3 font-body-md text-on-background focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all disabled:bg-surface-container-low disabled:text-on-surface-variant"
-                  value={draft.program}
-                  onChange={(e) => updateDraft("program", e.target.value)}
-                  disabled={!editingInfo}
-                  type="text"
-                />
-              </div>
-
-              <div>
-                <label className="block font-label-md text-label-md text-primary mb-2">Level / Year</label>
-                <input
-                  className="w-full bg-surface border border-outline-variant rounded-lg px-4 py-3 font-body-md text-on-background focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all disabled:bg-surface-container-low disabled:text-on-surface-variant"
-                  value={draft.level}
-                  onChange={(e) => updateDraft("level", e.target.value)}
-                  disabled={!editingInfo}
-                  type="text"
-                />
-              </div>
-            </div>
-
-            {editingInfo && (
-              <div className="flex justify-end gap-3 mt-6 pt-6 border-t border-outline-variant/30">
-                <button
-                  type="button"
-                  onClick={cancelInfo}
-                  className="px-5 py-2.5 rounded-lg font-label-md text-label-md text-on-surface-variant hover:bg-surface-container-low transition-colors"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  onClick={saveInfo}
-                  disabled={savingInfo}
-                  className="px-5 py-2.5 rounded-lg bg-primary text-on-primary font-label-md text-label-md hover:bg-primary/90 transition-colors disabled:opacity-60"
-                >
-                  {savingInfo ? "Saving..." : "Save Changes"}
-                </button>
-              </div>
-            )}
-          </section>
-
-          {/* Contact details */}
-          <section className="bg-surface-container-lowest rounded-2xl p-6 shadow-[0px_4px_20px_rgba(26,43,76,0.04)] border border-outline-variant/20">
-            <div className="flex items-center justify-between mb-6">
-              <h3 className="font-headline-md text-headline-md text-primary flex items-center gap-2">
-                <span className="material-symbols-outlined text-secondary">contact_mail</span>
-                Contact Details
-              </h3>
-              {!editingContact && (
-                <button
-                  type="button"
-                  onClick={() => setEditingContact(true)}
-                  className="flex items-center gap-1 font-label-md text-label-md text-primary hover:text-primary/80 transition-colors"
-                >
-                  <span className="material-symbols-outlined text-[18px]">edit</span>
-                  Edit
-                </button>
-              )}
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-              <div>
-                <label className="block font-label-md text-label-md text-primary mb-2">Email Address</label>
-                <input
-                  className="w-full bg-surface border border-outline-variant rounded-lg px-4 py-3 font-body-md text-on-background focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all disabled:bg-surface-container-low disabled:text-on-surface-variant"
-                  value={draft.email}
-                  onChange={(e) => updateDraft("email", e.target.value)}
-                  disabled={!editingContact}
-                  type="email"
-                />
-              </div>
-
-              <div>
-                <label className="block font-label-md text-label-md text-primary mb-2">Phone Number</label>
-                <div className="relative">
-                  <span className="absolute left-4 top-1/2 -translate-y-1/2 font-body-md text-on-surface-variant">
-                    +233
-                  </span>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                <div>
+                  <label className="block font-label-md text-label-md text-primary mb-2">Full Name</label>
                   <input
-                    className="w-full bg-surface border border-outline-variant rounded-lg pl-16 pr-4 py-3 font-body-md text-on-background focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all disabled:bg-surface-container-low disabled:text-on-surface-variant"
-                    value={draft.phone}
-                    onChange={(e) => updateDraft("phone", e.target.value)}
-                    disabled={!editingContact}
-                    type="tel"
-                    placeholder="XX XXX XXXX"
+                    className="w-full bg-surface border border-outline-variant rounded-lg px-4 py-3 font-body-md text-on-background focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all disabled:bg-surface-container-low disabled:text-on-surface-variant"
+                    value={draft.fullName}
+                    onChange={(e) => updateDraft("fullName", e.target.value)}
+                    disabled={!editingInfo}
+                    type="text"
+                  />
+                </div>
+
+                <div>
+                  <label className="flex items-center gap-1 font-label-md text-label-md text-primary mb-2">
+                    Student ID
+                    <span className="material-symbols-outlined text-[14px] text-on-surface-variant">lock</span>
+                  </label>
+                  <input
+                    className="w-full bg-surface-container-low border border-outline-variant rounded-lg px-4 py-3 font-body-md text-on-surface-variant outline-none cursor-not-allowed"
+                    value={profile.studentId}
+                    disabled
+                    type="text"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-label-md text-label-md text-primary mb-2">Program</label>
+                  <input
+                    className="w-full bg-surface border border-outline-variant rounded-lg px-4 py-3 font-body-md text-on-background focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all disabled:bg-surface-container-low disabled:text-on-surface-variant"
+                    value={draft.program}
+                    onChange={(e) => updateDraft("program", e.target.value)}
+                    disabled={!editingInfo}
+                    type="text"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-label-md text-label-md text-primary mb-2">Level / Year</label>
+                  <input
+                    className="w-full bg-surface border border-outline-variant rounded-lg px-4 py-3 font-body-md text-on-background focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all disabled:bg-surface-container-low disabled:text-on-surface-variant"
+                    value={draft.level}
+                    onChange={(e) => updateDraft("level", e.target.value)}
+                    disabled={!editingInfo}
+                    type="text"
                   />
                 </div>
               </div>
 
-              <div className="md:col-span-2">
-                <label className="block font-label-md text-label-md text-primary mb-2">Home Address</label>
-                <input
-                  className="w-full bg-surface border border-outline-variant rounded-lg px-4 py-3 font-body-md text-on-background focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all disabled:bg-surface-container-low disabled:text-on-surface-variant"
-                  value={draft.address}
-                  onChange={(e) => updateDraft("address", e.target.value)}
-                  disabled={!editingContact}
-                  type="text"
+              {infoError && (
+                <p className="mt-4 text-error font-body-sm text-body-sm" role="alert">
+                  {infoError}
+                </p>
+              )}
+              {saved === "info" && !editingInfo && (
+                <p className="mt-4 text-primary font-body-sm text-body-sm" role="status">
+                  Saved.
+                </p>
+              )}
+              {editingInfo && (
+                <div className="flex justify-end gap-3 mt-6 pt-6 border-t border-outline-variant/30">
+                  <button
+                    type="button"
+                    onClick={cancelInfo}
+                    className="px-5 py-2.5 rounded-full font-label-md text-label-md text-on-surface-variant hover:bg-surface-container-low transition-colors"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={saveInfo}
+                    disabled={savingInfo}
+                    className="px-5 py-2.5 rounded-full bg-primary text-on-primary font-label-md text-label-md hover:bg-primary/90 transition-colors disabled:opacity-60"
+                  >
+                    {savingInfo ? "Saving..." : "Save Changes"}
+                  </button>
+                </div>
+              )}
+            </section>
+
+            {/* Contact details */}
+            <section className="bg-surface-container-lowest rounded-xl p-6 soft-shadow border border-surface-variant">
+              <div className="flex items-center justify-between mb-6">
+                <h3 className="font-headline-sm text-headline-sm text-primary flex items-center gap-2">
+                  <span className="material-symbols-outlined text-secondary">contact_mail</span>
+                  Contact Details
+                </h3>
+                {!editingContact && (
+                  <button
+                    type="button"
+                    onClick={() => setEditingContact(true)}
+                    className="flex items-center gap-1 font-label-md text-label-md text-primary hover:text-primary/80 transition-colors"
+                  >
+                    <span className="material-symbols-outlined text-[18px]">edit</span>
+                    Edit
+                  </button>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                <div>
+                  <label className="block font-label-md text-label-md text-primary mb-2">Email Address</label>
+                  <input
+                    className="w-full bg-surface border border-outline-variant rounded-lg px-4 py-3 font-body-md text-on-background focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all disabled:bg-surface-container-low disabled:text-on-surface-variant"
+                    value={draft.email}
+                    onChange={(e) => updateDraft("email", e.target.value)}
+                    disabled={!editingContact}
+                    type="email"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-label-md text-label-md text-primary mb-2">Phone Number</label>
+                  <div>
+                    <input
+                      className="w-full bg-surface border border-outline-variant rounded-lg px-4 py-3 font-body-md text-on-background focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all disabled:bg-surface-container-low disabled:text-on-surface-variant"
+                      value={draft.phone}
+                      onChange={(e) => updateDraft("phone", e.target.value)}
+                      disabled={!editingContact}
+                      type="tel"
+                      placeholder="024 000 0000"
+                    />
+                  </div>
+                </div>
+
+                <div className="md:col-span-2">
+                  <label className="block font-label-md text-label-md text-primary mb-2">Home Address</label>
+                  <input
+                    className="w-full bg-surface border border-outline-variant rounded-lg px-4 py-3 font-body-md text-on-background focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all disabled:bg-surface-container-low disabled:text-on-surface-variant"
+                    value={draft.address}
+                    onChange={(e) => updateDraft("address", e.target.value)}
+                    disabled={!editingContact}
+                    type="text"
+                  />
+                </div>
+              </div>
+
+              {contactError && (
+                <p className="mt-4 text-error font-body-sm text-body-sm" role="alert">
+                  {contactError}
+                </p>
+              )}
+              {saved === "contact" && !editingContact && (
+                <p className="mt-4 text-primary font-body-sm text-body-sm" role="status">
+                  Saved. If you changed your email, use the new one to sign in.
+                </p>
+              )}
+              {editingContact && (
+                <div className="flex justify-end gap-3 mt-6 pt-6 border-t border-outline-variant/30">
+                  <button
+                    type="button"
+                    onClick={cancelContact}
+                    className="px-5 py-2.5 rounded-full font-label-md text-label-md text-on-surface-variant hover:bg-surface-container-low transition-colors"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={saveContact}
+                    disabled={savingContact}
+                    className="px-5 py-2.5 rounded-full bg-primary text-on-primary font-label-md text-label-md hover:bg-primary/90 transition-colors disabled:opacity-60"
+                  >
+                    {savingContact ? "Saving..." : "Save Changes"}
+                  </button>
+                </div>
+              )}
+            </section>
+
+            {/* Change password */}
+            <section className="bg-surface-container-lowest rounded-xl p-6 soft-shadow border border-surface-variant">
+              <h3 className="font-headline-sm text-headline-sm text-primary flex items-center gap-2 mb-6">
+                <span className="material-symbols-outlined text-secondary">lock</span>
+                Change Password
+              </h3>
+
+              <form className="space-y-5" onSubmit={submitPassword}>
+                <PasswordField
+                  label="Current Password"
+                  value={pwd.current}
+                  onChange={(v) => setPwd((prev) => ({ ...prev, current: v }))}
+                  show={showPwd.current}
+                  onToggle={() => toggleShow("current")}
                 />
-              </div>
-            </div>
+                <PasswordField
+                  label="New Password"
+                  value={pwd.next}
+                  onChange={(v) => setPwd((prev) => ({ ...prev, next: v }))}
+                  show={showPwd.next}
+                  onToggle={() => toggleShow("next")}
+                />
+                <PasswordField
+                  label="Confirm New Password"
+                  value={pwd.confirm}
+                  onChange={(v) => setPwd((prev) => ({ ...prev, confirm: v }))}
+                  show={showPwd.confirm}
+                  onToggle={() => toggleShow("confirm")}
+                />
 
-            {editingContact && (
-              <div className="flex justify-end gap-3 mt-6 pt-6 border-t border-outline-variant/30">
-                <button
-                  type="button"
-                  onClick={cancelContact}
-                  className="px-5 py-2.5 rounded-lg font-label-md text-label-md text-on-surface-variant hover:bg-surface-container-low transition-colors"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  onClick={saveContact}
-                  disabled={savingContact}
-                  className="px-5 py-2.5 rounded-lg bg-primary text-on-primary font-label-md text-label-md hover:bg-primary/90 transition-colors disabled:opacity-60"
-                >
-                  {savingContact ? "Saving..." : "Save Changes"}
-                </button>
-              </div>
-            )}
-          </section>
+                <p className="font-body-sm text-body-sm text-on-surface-variant">
+                  Use at least 8 characters, and avoid your name or email. Other devices you are signed in on will be signed out.
+                </p>
 
-          {/* Change password */}
-          <section className="bg-surface-container-lowest rounded-2xl p-6 shadow-[0px_4px_20px_rgba(26,43,76,0.04)] border border-outline-variant/20">
-            <h3 className="font-headline-md text-headline-md text-primary flex items-center gap-2 mb-6">
-              <span className="material-symbols-outlined text-secondary">lock</span>
-              Change Password
-            </h3>
+                {pwdError && (
+                  <div className="flex items-start gap-2 bg-error-container/40 border border-error/30 rounded-lg p-3">
+                    <span className="material-symbols-outlined text-error text-[18px] mt-0.5">error</span>
+                    <p className="font-body-sm text-body-sm text-error">{pwdError}</p>
+                  </div>
+                )}
 
-            <form className="space-y-5" onSubmit={submitPassword}>
-              <PasswordField
-                label="Current Password"
-                value={pwd.current}
-                onChange={(v) => setPwd((prev) => ({ ...prev, current: v }))}
-                show={showPwd.current}
-                onToggle={() => toggleShow("current")}
-              />
-              <PasswordField
-                label="New Password"
-                value={pwd.next}
-                onChange={(v) => setPwd((prev) => ({ ...prev, next: v }))}
-                show={showPwd.next}
-                onToggle={() => toggleShow("next")}
-              />
-              <PasswordField
-                label="Confirm New Password"
-                value={pwd.confirm}
-                onChange={(v) => setPwd((prev) => ({ ...prev, confirm: v }))}
-                show={showPwd.confirm}
-                onToggle={() => toggleShow("confirm")}
-              />
+                {pwdSuccess && (
+                  <div className="flex items-start gap-2 bg-secondary-container/40 border border-secondary/30 rounded-lg p-3">
+                    <span className="material-symbols-outlined text-secondary text-[18px] mt-0.5">check_circle</span>
+                    <p className="font-body-sm text-body-sm text-primary">Your password has been updated.</p>
+                  </div>
+                )}
 
-              <p className="font-body-sm text-body-sm text-on-surface-variant">
-                Use at least 8 characters. We recommend mixing letters, numbers, and a symbol.
-              </p>
-
-              {pwdError && (
-                <div className="flex items-start gap-2 bg-error-container/40 border border-error/30 rounded-lg p-3">
-                  <span className="material-symbols-outlined text-error text-[18px] mt-0.5">error</span>
-                  <p className="font-body-sm text-body-sm text-error">{pwdError}</p>
+                <div className="flex justify-end pt-2">
+                  <button
+                    type="submit"
+                    disabled={savingPwd}
+                    className="px-5 py-2.5 rounded-full bg-primary text-on-primary font-label-md text-label-md hover:bg-primary/90 transition-colors disabled:opacity-60"
+                  >
+                    {savingPwd ? "Updating..." : "Update Password"}
+                  </button>
                 </div>
-              )}
+              </form>
+            </section>
+          </div>
 
-              {pwdSuccess && (
-                <div className="flex items-start gap-2 bg-secondary-container/40 border border-secondary/30 rounded-lg p-3">
-                  <span className="material-symbols-outlined text-secondary text-[18px] mt-0.5">check_circle</span>
-                  <p className="font-body-sm text-body-sm text-primary">Your password has been updated.</p>
+          {/* Right column: the student's account at a glance */}
+          <div className="lg:col-span-4 flex flex-col gap-stack-md lg:sticky lg:top-6 self-start">
+            <aside className="bg-surface-container-lowest rounded-xl soft-shadow border border-surface-variant overflow-hidden">
+              <div className="p-6 flex flex-col items-center text-center">
+                <div className="w-24 h-24 rounded-full bg-primary/10 border-2 border-primary/20 flex items-center justify-center mb-4">
+                  <span className="font-headline-lg text-[28px] text-primary">{initials || "?"}</span>
                 </div>
-              )}
-
-              <div className="flex justify-end pt-2">
-                <button
-                  type="submit"
-                  disabled={savingPwd}
-                  className="px-5 py-2.5 rounded-lg bg-primary text-on-primary font-label-md text-label-md hover:bg-primary/90 transition-colors disabled:opacity-60"
+                <h3 className="font-headline-sm text-headline-sm text-primary">{profile.fullName || "Your name"}</h3>
+                <p className="font-body-sm text-body-sm text-on-surface-variant">
+                  {[profile.program || "Programme not set", profile.level && `Level ${profile.level.replace(/^level\s*/i, "")}`].filter(Boolean).join(" · ")}
+                </p>
+                <span className="mt-3 inline-flex items-center gap-1 px-3 py-1 rounded-full bg-secondary/10 text-secondary font-label-md text-[12px]">
+                  <span className="material-symbols-outlined text-[16px]">verified</span> Active member
+                </span>
+              </div>
+              <dl className="divide-y divide-surface-variant border-t border-surface-variant font-body-sm text-body-sm">
+                {[
+                  ["badge", "Student ID", profile.studentId || "Not given"],
+                  ["mail", "Email", profile.email],
+                  ["call", "Phone", profile.phone || "Not added yet"],
+                  ["school", "Enrolled", monthYear(profile.enrolledAt) || "Not added yet"],
+                  ["event_available", "Portal access until", longDate(profile.membershipEndsAt) || "—"],
+                  ["calendar_month", "Member since", longDate(profile.memberSince) || "—"],
+                ].map(([icon, label, value]) => (
+                  <div key={label} className="px-6 py-3 flex items-center gap-3">
+                    <span className="material-symbols-outlined text-[20px] text-on-surface-variant">{icon}</span>
+                    <dt className="text-on-surface-variant">{label}</dt>
+                    <dd className="ml-auto text-right text-on-surface font-semibold truncate min-w-0">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+              {profile.dues && (
+                <Link
+                  href="/portal/student/payments"
+                  className={`flex items-center gap-3 px-6 py-4 border-t border-surface-variant transition-colors ${
+                    profile.dues.balance > 0 ? "bg-error/5 hover:bg-error/10" : "bg-secondary/5 hover:bg-secondary/10"
+                  }`}
                 >
-                  {savingPwd ? "Updating..." : "Update Password"}
-                </button>
-              </div>
-            </form>
-          </section>
-        </div>
+                  <span className={`material-symbols-outlined ${profile.dues.balance > 0 ? "text-error" : "text-secondary"}`}>
+                    {profile.dues.balance > 0 ? "warning" : "task_alt"}
+                  </span>
+                  <span className="flex-1 font-body-sm text-body-sm">
+                    <span className="block font-semibold text-on-surface">{duesLine(profile.dues)}</span>
+                    <span className="text-on-surface-variant">{profile.dues.balance > 0 ? "Pay your dues" : "See your payments"}</span>
+                  </span>
+                  <span className="material-symbols-outlined text-on-surface-variant">chevron_right</span>
+                </Link>
+              )}
+            </aside>
 
-        {/* Right column */}
-        <div className="lg:col-span-4 flex flex-col gap-stack-md">
-          <aside className="bg-surface-container-lowest rounded-2xl p-6 shadow-[0px_4px_20px_rgba(26,43,76,0.04)] border border-outline-variant/20 flex flex-col items-center text-center sticky top-24">
-            <div className="w-24 h-24 rounded-full bg-primary/10 border-2 border-primary/20 flex items-center justify-center mb-4">
-              <span className="font-headline-lg text-[28px] text-primary">{initials || "?"}</span>
-            </div>
-            <h3 className="font-headline-sm text-headline-sm text-primary">{profile.fullName || "Your Name"}</h3>
-            <p className="font-body-sm text-body-sm text-on-surface-variant mb-4">{profile.program || "Program not set"}</p>
-            <button
-              type="button"
-              className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg border border-outline-variant text-primary font-label-md text-label-md hover:bg-surface-container-low transition-colors"
-            >
-              <span className="material-symbols-outlined text-[18px]">photo_camera</span>
-              Change Photo
-            </button>
-          </aside>
-
-          <aside className="relative bg-primary overflow-hidden rounded-2xl p-8 shadow-[0px_10px_30px_rgba(26,43,76,0.12)]">
-            <div className="absolute -right-10 -bottom-10 opacity-10">
-              <span className="material-symbols-outlined" style={{ fontSize: "160px" }}>
-                shield_person
-              </span>
-            </div>
-            <div className="relative z-10">
-              <div className="w-12 h-12 bg-secondary/20 rounded-full flex items-center justify-center mb-4 border border-secondary/30">
-                <span className="material-symbols-outlined text-secondary-container">verified_user</span>
-              </div>
-              <h3 className="font-headline-md text-headline-md text-surface-container-lowest mb-3">Keep Your Account Secure</h3>
-              <p className="font-body-sm text-body-sm text-surface-container-lowest/80 leading-relaxed">
-                Update your password regularly and make sure your contact details are current so we
-                can reach you about dues, results, and important announcements.
-              </p>
-            </div>
-          </aside>
+            <SecurityTip heading={profile.text?.securityHeading} body={profile.text?.securityBody} passwordChangedAt={profile.passwordChangedAt} />
+          </div>
         </div>
       </div>
     </div>
@@ -459,9 +521,7 @@ function PasswordField({ label, value, onChange, show, onToggle }) {
           className="absolute right-4 top-1/2 -translate-y-1/2 text-on-surface-variant hover:text-primary transition-colors"
           aria-label={show ? "Hide password" : "Show password"}
         >
-          <span className="material-symbols-outlined text-[20px]">
-            {show ? "visibility_off" : "visibility"}
-          </span>
+          <span className="material-symbols-outlined text-[20px]">{show ? "visibility_off" : "visibility"}</span>
         </button>
       </div>
     </div>

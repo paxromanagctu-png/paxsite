@@ -1,232 +1,617 @@
-export const metadata = { title: "Dues Management" };
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import MonthPicker from "@/components/MonthPicker";
+
+const ghs = (n) => `GHS ${Number(n || 0).toLocaleString("en-GH", { maximumFractionDigits: 2 })}`;
+const fmtDate = (d) => (d ? new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "—");
+const fmtMonth = (d) => new Date(d).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
+const input =
+  "w-full bg-surface-container-lowest border border-outline-variant rounded-lg px-3 py-2 font-body-md text-body-md focus:border-primary focus:ring-2 focus:ring-primary/30";
+const ym = (d) => d.toISOString().slice(0, 7);
+
+function monthsLabel(m) {
+  const y = Math.floor(m / 12);
+  const r = m % 12;
+  return [y && `${y} year${y === 1 ? "" : "s"}`, r && `${r} month${r === 1 ? "" : "s"}`].filter(Boolean).join(" ");
+}
+
+function Modal({ title, onClose, children }) {
+  useEffect(() => {
+    const onKey = (e) => e.key === "Escape" && onClose();
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  return (
+    <div className="fixed inset-0 z-[60] bg-black/40 flex items-center justify-center p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div role="dialog" aria-modal="true" aria-label={title} className="bg-surface rounded-2xl shadow-xl w-full max-w-md p-6 space-y-4">
+        <div className="flex items-center justify-between">
+          <h3 className="font-headline-sm text-headline-sm text-primary">{title}</h3>
+          <button
+            type="button"
+            onClick={onClose}
+            className="w-9 h-9 rounded-full hover:bg-surface-container flex items-center justify-center"
+            aria-label="Close"
+          >
+            <span className="material-symbols-outlined">close</span>
+          </button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+async function send(url, method, body) {
+  const res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(data.error || "Something went wrong. Please try again.");
+    err.fields = data.errors || {};
+    throw err;
+  }
+  return data;
+}
+
+// How a member stands, in words.
+function standing(l) {
+  if (l.balance > 0) return { text: `Owes ${ghs(l.balance)}`, sub: `about ${l.monthsBehind} month${l.monthsBehind === 1 ? "" : "s"}`, tone: "text-error" };
+  if (l.paidThrough) return { text: "Up to date", sub: `paid to ${fmtMonth(l.paidThrough)}`, tone: "text-primary" };
+  return { text: "Up to date", sub: "", tone: "text-primary" };
+}
 
 export default function Page() {
+  const [data, setData] = useState(null);
+  const [loadError, setLoadError] = useState("");
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState("ALL");
+  const [modal, setModal] = useState(null); // { type: "rate" | "payment" | "membership" | "rules", row? }
+  const [notice, setNotice] = useState("");
+
+  const load = useCallback(async () => {
+    try {
+      const res = await fetch("/api/admin/dues");
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error);
+      setData(json);
+      setLoadError("");
+    } catch {
+      setLoadError("Couldn't load dues. Please reload the page.");
+    }
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const rows = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return (data?.rows || []).filter((r) => {
+      const keep =
+        filter === "ALL"
+          ? r.status === "APPROVED"
+          : filter === "OWING"
+            ? r.ledger.balance > 0
+            : filter === "UPTODATE"
+              ? r.status === "APPROVED" && r.ledger.balance <= 0
+              : r.status === "ALUMNI";
+      return keep && (!q || [r.name, r.studentId, r.email].some((x) => x?.toLowerCase().includes(q)));
+    });
+  }, [data, query, filter]);
+
+  function done(message) {
+    setModal(null);
+    setNotice(message);
+    load();
+  }
+
+  async function cancelRate(rate) {
+    if (!confirm(`Cancel the change to ${ghs(rate.amount)} from ${fmtMonth(rate.startsOn)}?`)) return;
+    try {
+      await send(`/api/admin/dues/rates/${rate.id}`, "DELETE");
+      done("Planned change cancelled.");
+    } catch (err) {
+      setNotice(err.message);
+    }
+  }
+
+  if (!data) {
+    return (
+      <div className="flex-1 ml-0 md:ml-64 h-screen overflow-y-auto bg-background p-container-padding-mobile md:p-container-padding-desktop">
+        <p className="text-on-surface-variant">{loadError || "Loading…"}</p>
+      </div>
+    );
+  }
+
+  const { stats, settings, current, upcoming, rates } = data;
+
   return (
-    <>
     <div className="flex-1 ml-0 md:ml-64 h-screen overflow-y-auto bg-background p-container-padding-mobile md:p-container-padding-desktop">
-        {/* Header Section */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-stack-md">
-          <div>
-            <h2 className="text-headline-lg font-headline-lg text-primary mb-2 hidden md:block">Dues Management</h2>
-            <h2 className="text-headline-lg-mobile font-headline-lg-mobile text-primary mb-2 md:hidden">Dues Mgmt</h2>
-            <p className="text-body-md font-body-md text-on-surface-variant">Track and manage student society contributions for the academic year.</p>
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <button className="flex items-center gap-2 px-4 py-2 border border-primary text-primary rounded-xl font-label-md text-label-md hover:bg-primary/5 transition-colors">
-              <span className="material-symbols-outlined text-[20px]">check_circle</span>
-              Mark as Paid
-            </button>
-            <button className="flex items-center gap-2 px-5 py-2 bg-primary text-on-primary rounded-xl font-label-md text-label-md hover:bg-primary-fixed transition-colors shadow-[0px_4px_20px_rgba(26,43,76,0.12)]">
-              <span className="material-symbols-outlined text-[20px]">download</span>
-              Generate Dues Report
-            </button>
-          </div>
+      <header className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-stack-md">
+        <div>
+          <h2 className="font-headline-lg-mobile md:font-headline-lg text-headline-lg-mobile md:text-headline-lg text-primary">Dues</h2>
+          <p className="font-body-md text-body-md text-on-surface-variant mt-1 max-w-2xl">
+            Dues are monthly. Each member owes the monthly amount from the month they joined until their membership ends. They can pay any amount; extra counts
+            towards the coming months.
+          </p>
         </div>
-
-        {/* Filters & Controls (Bento Style) */}
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-gutter mb-stack-lg">
-          {/* Search & Filter Card */}
-          <div className="md:col-span-8 bg-surface-container-lowest rounded-[16px] p-6 shadow-[0px_4px_20px_rgba(26,43,76,0.06)] border border-surface-variant">
-            <div className="flex flex-col sm:flex-row gap-4">
-              <div className="flex-1">
-                <label className="block text-label-md font-label-md text-on-surface-variant mb-2 uppercase tracking-wider">Search Student</label>
-                <div className="relative">
-                  <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant">search</span>
-                  <input
-                    className="w-full bg-surface-container border-b-2 border-primary/20 focus:border-primary px-10 py-3 text-body-md font-body-md rounded-t-lg transition-colors focus:outline-none"
-                    placeholder="Name or ID Number..."
-                    type="text"
-                  />
-                </div>
-              </div>
-              <div className="sm:w-48">
-                <label className="block text-label-md font-label-md text-on-surface-variant mb-2 uppercase tracking-wider">Level / Year</label>
-                <select className="w-full bg-surface-container border-b-2 border-primary/20 focus:border-primary px-4 py-3 text-body-md font-body-md rounded-t-lg transition-colors focus:outline-none appearance-none">
-                  <option>All Levels</option>
-                  <option>Level 100</option>
-                  <option>Level 200</option>
-                  <option>Level 300</option>
-                  <option>Level 400</option>
-                </select>
-              </div>
-            </div>
-          </div>
-
-          {/* Status Summary Card */}
-          <div className="md:col-span-4 bg-primary text-on-primary rounded-[16px] p-6 shadow-[0px_10px_30px_rgba(26,43,76,0.12)] relative overflow-hidden flex flex-col justify-between">
-            <div className="absolute -right-4 -top-4 opacity-10">
-              <span className="material-symbols-outlined text-[120px]">account_balance_wallet</span>
-            </div>
-            <div>
-              <h3 className="text-label-md font-label-md text-secondary-fixed mb-1 uppercase tracking-wider">Total Collection</h3>
-              <div className="text-headline-lg font-headline-lg">GHS 12,450</div>
-            </div>
-            <div className="mt-4 flex justify-between items-end border-t border-primary-container pt-4">
-              <div>
-                <div className="text-body-sm font-body-sm text-primary-fixed-dim">Target</div>
-                <div className="text-body-md font-body-md font-semibold">GHS 25,000</div>
-              </div>
-              <div className="text-right">
-                <div className="text-body-sm font-body-sm text-secondary-fixed">Progress</div>
-                <div className="text-body-md font-body-md font-semibold">49.8%</div>
-              </div>
-            </div>
-          </div>
+        <div className="flex flex-wrap gap-2">
+          {rates.length > 0 && (
+            <>
+              <a
+                href="/api/admin/dues/export?format=pdf"
+                className="inline-flex items-center gap-2 px-4 py-2.5 border border-primary text-primary rounded-full font-label-md text-label-md"
+              >
+                <span className="material-symbols-outlined text-[20px]">picture_as_pdf</span> PDF
+              </a>
+              <a
+                href="/api/admin/dues/export"
+                className="inline-flex items-center gap-2 px-4 py-2.5 border border-primary text-primary rounded-full font-label-md text-label-md"
+              >
+                <span className="material-symbols-outlined text-[20px]">download</span> CSV
+              </a>
+            </>
+          )}
+          <button
+            type="button"
+            onClick={() => setModal({ type: "rate" })}
+            className="inline-flex items-center gap-2 px-5 py-2.5 bg-primary text-on-primary rounded-full font-label-md text-label-md"
+          >
+            <span className="material-symbols-outlined text-[20px]">payments</span> {rates.length ? "Change monthly dues" : "Set monthly dues"}
+          </button>
         </div>
+      </header>
 
-        {/* Data Table */}
-        <div className="bg-surface-container-lowest rounded-[16px] shadow-[0px_4px_20px_rgba(26,43,76,0.06)] border border-surface-variant overflow-hidden">
-          {/* Table Header Actions */}
-          <div className="p-4 border-b border-surface-variant flex justify-between items-center bg-surface-container-low/50">
-            <div className="flex items-center gap-3">
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input className="form-checkbox text-primary rounded border-outline-variant focus:ring-primary w-5 h-5" type="checkbox" />
-                <span className="text-label-md font-label-md text-on-surface-variant">Select All</span>
-              </label>
+      {notice && (
+        <p className="mb-4 rounded-lg px-4 py-3 bg-secondary-container/30 text-on-surface font-body-sm text-body-sm flex items-center gap-2" role="status">
+          <span className="material-symbols-outlined text-[20px] text-secondary">info</span>
+          {notice}
+        </p>
+      )}
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-gutter mb-stack-md">
+        <section className="lg:col-span-2 bg-surface-container-lowest rounded-xl border border-surface-variant p-6">
+          {rates.length === 0 ? (
+            <div className="text-center py-6">
+              <span className="material-symbols-outlined text-4xl text-outline mb-2 block">payments</span>
+              <p className="text-on-surface-variant mb-4">No dues set yet. Set the monthly amount and members start owing it from the month you choose.</p>
+              <button
+                type="button"
+                onClick={() => setModal({ type: "rate" })}
+                className="px-5 py-2.5 bg-primary text-on-primary rounded-full font-label-md text-label-md"
+              >
+                Set monthly dues
+              </button>
             </div>
-            <div className="flex gap-2">
-              <button className="px-3 py-1.5 rounded-full text-label-md font-label-md bg-secondary-fixed/20 text-on-secondary-fixed-variant hover:bg-secondary-fixed/30 transition-colors">
-                Fully Paid
-              </button>
-              <button className="px-3 py-1.5 rounded-full text-label-md font-label-md bg-surface-variant text-on-surface-variant hover:bg-surface-variant/80 transition-colors">
-                Partial
-              </button>
-              <button className="px-3 py-1.5 rounded-full text-label-md font-label-md bg-error-container text-on-error-container hover:bg-error-container/80 transition-colors">
-                Unpaid
-              </button>
-            </div>
+          ) : (
+            <>
+              <p className="font-label-md text-label-md uppercase tracking-wider text-on-surface-variant">Monthly dues</p>
+              <p className="font-headline-md text-headline-md text-primary">
+                {current ? ghs(current.amount) : "Not started"}
+                <span className="font-body-md text-body-md text-on-surface-variant">{current ? ` per month since ${fmtMonth(current.startsOn)}` : ""}</span>
+              </p>
+              {upcoming.map((r) => (
+                <p key={r.id} className="font-body-sm text-body-sm text-on-surface mt-2 flex items-center gap-2">
+                  <span className="material-symbols-outlined text-[18px] text-secondary">schedule</span>
+                  Changes to <strong>{ghs(r.amount)}</strong> from {fmtMonth(r.startsOn)}
+                  <button type="button" onClick={() => cancelRate(r)} className="text-error hover:underline ml-1">
+                    Cancel
+                  </button>
+                </p>
+              ))}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-5">
+                {[
+                  ["Members", stats.members],
+                  ["Up to date", stats.upToDate],
+                  ["Owing", stats.owing],
+                  ["Collected this month", ghs(stats.collectedThisMonth)],
+                ].map(([label, value]) => (
+                  <div key={label}>
+                    <p className="font-headline-sm text-headline-sm text-primary">{value}</p>
+                    <p className="font-body-sm text-body-sm text-on-surface-variant">{label}</p>
+                  </div>
+                ))}
+              </div>
+              <p className="font-body-sm text-body-sm text-on-surface-variant mt-4">{ghs(stats.outstanding)} outstanding in total.</p>
+            </>
+          )}
+        </section>
+
+        <section className="bg-primary text-on-primary rounded-xl p-6 flex flex-col">
+          <h3 className="font-headline-sm text-headline-sm mb-2">Membership rules</h3>
+          <p className="font-body-sm text-body-sm text-on-primary/80 flex-1">
+            Logins close <strong>{monthsLabel(settings.membershipMonths)}</strong> after a student enrolled, with a goodbye message. Students who still owe dues
+            are reminded <strong>{settings.reminderDays.join(" and ")} days</strong> before.
+          </p>
+          <button
+            type="button"
+            onClick={() => setModal({ type: "rules" })}
+            className="mt-4 self-start px-4 py-2 rounded-full bg-on-primary/10 hover:bg-on-primary/20 font-label-md text-label-md"
+          >
+            Change rules
+          </button>
+        </section>
+      </div>
+
+      <section className="bg-surface-container-lowest rounded-xl border border-surface-variant overflow-hidden">
+        <div className="p-4 flex flex-col sm:flex-row gap-3 border-b border-surface-variant">
+          <div className="relative flex-1">
+            <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant">search</span>
+            <input className={`${input} pl-10`} placeholder="Search by name, student ID or email" value={query} onChange={(e) => setQuery(e.target.value)} />
           </div>
-
+          <select className={`${input} sm:w-48`} value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Show">
+            <option value="ALL">All members</option>
+            <option value="OWING">Owing dues</option>
+            <option value="UPTODATE">Up to date</option>
+            <option value="ALUMNI">Former members</option>
+          </select>
+        </div>
+        {rows.length === 0 ? (
+          <p className="p-6 text-center text-on-surface-variant">{data.rows.length ? "No students match." : "No approved students yet."}</p>
+        ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="bg-surface-container-low text-on-surface-variant text-label-md font-label-md uppercase tracking-wider border-b border-surface-variant">
-                  <th className="p-4 w-12"></th>
-                  <th className="p-4">Student Details</th>
-                  <th className="p-4 hidden sm:table-cell">Student ID</th>
-                  <th className="p-4">Amount Paid</th>
-                  <th className="p-4 hidden md:table-cell">Balance</th>
-                  <th className="p-4 text-center">Status</th>
-                  <th className="p-4 text-right">Actions</th>
+            <table className="w-full text-left font-body-sm text-body-sm">
+              <thead className="bg-surface-container-low text-on-surface-variant">
+                <tr>
+                  <th className="px-4 py-3 font-label-md">Student</th>
+                  <th className="px-4 py-3 font-label-md">Dues</th>
+                  <th className="px-4 py-3 font-label-md">Paid in total</th>
+                  <th className="px-4 py-3 font-label-md">Membership ends</th>
+                  <th className="px-4 py-3" />
                 </tr>
               </thead>
               <tbody className="divide-y divide-surface-variant">
-                {/* Row 1 */}
-                <tr className="hover:bg-surface-container-low/30 transition-colors group">
-                  <td className="p-4">
-                    <input className="form-checkbox text-primary rounded border-outline-variant focus:ring-primary w-5 h-5" type="checkbox" />
-                  </td>
-                  <td className="p-4">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-full bg-primary-fixed text-on-primary-fixed flex items-center justify-center font-bold text-body-md shrink-0">EA</div>
-                      <div>
-                        <div className="text-body-md font-body-md font-semibold text-primary">Emmanuel Appiah</div>
-                        <div className="text-body-sm font-body-sm text-on-surface-variant">Level 300 • BSc. IT</div>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="p-4 hidden sm:table-cell text-body-md font-body-md text-on-surface-variant">GCTU-102938</td>
-                  <td className="p-4">
-                    <div className="text-body-md font-body-md font-semibold text-primary">GHS 100.00</div>
-                  </td>
-                  <td className="p-4 hidden md:table-cell text-body-md font-body-md text-on-surface-variant">GHS 0.00</td>
-                  <td className="p-4 text-center">
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[12px] font-bold bg-[#E8F5E9] text-[#2E7D32]">
-                      <span className="material-symbols-outlined text-[14px]">check_circle</span>
-                      Fully Paid
-                    </span>
-                  </td>
-                  <td className="p-4 text-right">
-                    <button className="text-on-surface-variant hover:text-primary transition-colors opacity-0 group-hover:opacity-100 p-2">
-                      <span className="material-symbols-outlined">more_vert</span>
-                    </button>
-                  </td>
-                </tr>
-
-                {/* Row 2 */}
-                <tr className="hover:bg-surface-container-low/30 transition-colors group">
-                  <td className="p-4">
-                    <input className="form-checkbox text-primary rounded border-outline-variant focus:ring-primary w-5 h-5" type="checkbox" />
-                  </td>
-                  <td className="p-4">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-full bg-secondary-container text-on-secondary-container flex items-center justify-center font-bold text-body-md shrink-0">SM</div>
-                      <div>
-                        <div className="text-body-md font-body-md font-semibold text-primary">Sarah Mensah</div>
-                        <div className="text-body-sm font-body-sm text-on-surface-variant">Level 200 • BBA</div>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="p-4 hidden sm:table-cell text-body-md font-body-md text-on-surface-variant">GCTU-293847</td>
-                  <td className="p-4">
-                    <div className="text-body-md font-body-md font-semibold text-primary">GHS 50.00</div>
-                  </td>
-                  <td className="p-4 hidden md:table-cell text-body-md font-body-md text-on-surface-variant">GHS 50.00</td>
-                  <td className="p-4 text-center">
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[12px] font-bold bg-secondary-fixed/30 text-on-secondary-fixed-variant">
-                      <span className="material-symbols-outlined text-[14px]">timelapse</span>
-                      Partial
-                    </span>
-                  </td>
-                  <td className="p-4 text-right">
-                    <button className="text-on-surface-variant hover:text-primary transition-colors opacity-0 group-hover:opacity-100 p-2">
-                      <span className="material-symbols-outlined">more_vert</span>
-                    </button>
-                  </td>
-                </tr>
-
-                {/* Row 3 */}
-                <tr className="hover:bg-surface-container-low/30 transition-colors group">
-                  <td className="p-4">
-                    <input className="form-checkbox text-primary rounded border-outline-variant focus:ring-primary w-5 h-5" type="checkbox" />
-                  </td>
-                  <td className="p-4">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-full bg-surface-variant text-on-surface-variant flex items-center justify-center font-bold text-body-md shrink-0">KB</div>
-                      <div>
-                        <div className="text-body-md font-body-md font-semibold text-primary">Kwame Boakye</div>
-                        <div className="text-body-sm font-body-sm text-on-surface-variant">Level 400 • BSc. CS</div>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="p-4 hidden sm:table-cell text-body-md font-body-md text-on-surface-variant">GCTU-984736</td>
-                  <td className="p-4">
-                    <div className="text-body-md font-body-md font-semibold text-primary">GHS 0.00</div>
-                  </td>
-                  <td className="p-4 hidden md:table-cell text-body-md font-body-md text-on-surface-variant">GHS 100.00</td>
-                  <td className="p-4 text-center">
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[12px] font-bold bg-error-container text-on-error-container">
-                      <span className="material-symbols-outlined text-[14px]">cancel</span>
-                      Unpaid
-                    </span>
-                  </td>
-                  <td className="p-4 text-right">
-                    <button className="text-on-surface-variant hover:text-primary transition-colors opacity-0 group-hover:opacity-100 p-2">
-                      <span className="material-symbols-outlined">more_vert</span>
-                    </button>
-                  </td>
-                </tr>
+                {rows.map((r) => {
+                  const st = standing(r.ledger);
+                  return (
+                    <tr key={r.id}>
+                      <td className="px-4 py-3">
+                        <p className="text-primary font-semibold">{r.name}</p>
+                        <p className="text-on-surface-variant">{[r.studentId, r.level].filter(Boolean).join(" · ") || r.email}</p>
+                      </td>
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        <p className={`font-semibold ${st.tone}`}>{st.text}</p>
+                        {st.sub && <p className="text-on-surface-variant">{st.sub}</p>}
+                      </td>
+                      <td className="px-4 py-3 whitespace-nowrap">{ghs(r.ledger.paid)}</td>
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        <button type="button" onClick={() => setModal({ type: "membership", row: r })} className="text-left hover:underline">
+                          {r.status === "ALUMNI" ? (
+                            <span className="text-on-surface-variant">Ended</span>
+                          ) : r.membershipEndsAt ? (
+                            fmtDate(r.membershipEndsAt)
+                          ) : (
+                            <span className="text-secondary">Add enrollment</span>
+                          )}
+                        </button>
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        {rates.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setModal({ type: "payment", row: r })}
+                            className="px-3 py-1.5 rounded-full border border-outline-variant text-primary font-label-md text-label-md whitespace-nowrap"
+                          >
+                            Record payment
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
+        )}
+      </section>
 
-          {/* Pagination */}
-          <div className="p-4 border-t border-surface-variant flex items-center justify-between bg-surface-container-low/30">
-            <span className="text-body-sm font-body-sm text-on-surface-variant">Showing 1 to 3 of 150 entries</span>
-            <div className="flex gap-1">
-              <button className="w-8 h-8 flex items-center justify-center rounded-md border border-surface-variant text-on-surface-variant hover:bg-surface-variant transition-colors" disabled>
-                <span className="material-symbols-outlined text-sm">chevron_left</span>
-              </button>
-              <button className="w-8 h-8 flex items-center justify-center rounded-md bg-primary text-on-primary font-bold text-sm">1</button>
-              <button className="w-8 h-8 flex items-center justify-center rounded-md border border-surface-variant text-on-surface-variant hover:bg-surface-variant transition-colors text-sm">2</button>
-              <button className="w-8 h-8 flex items-center justify-center rounded-md border border-surface-variant text-on-surface-variant hover:bg-surface-variant transition-colors text-sm">3</button>
-              <button className="w-8 h-8 flex items-center justify-center rounded-md border border-surface-variant text-on-surface-variant hover:bg-surface-variant transition-colors">
-                <span className="material-symbols-outlined text-sm">chevron_right</span>
-              </button>
-            </div>
+      {modal?.type === "rate" && <RateModal hasRates={rates.length > 0} current={current} onClose={() => setModal(null)} onDone={done} />}
+      {modal?.type === "payment" && <PaymentModal row={modal.row} onClose={() => setModal(null)} onDone={done} />}
+      {modal?.type === "membership" && <MembershipModal row={modal.row} settings={settings} onClose={() => setModal(null)} onDone={done} />}
+      {modal?.type === "rules" && <RulesModal settings={settings} onClose={() => setModal(null)} onDone={done} />}
+    </div>
+  );
+}
+
+function RateModal({ hasRates, current, onClose, onDone }) {
+  const now = new Date();
+  const nextMonth = ym(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)));
+  const thisMonth = ym(now);
+  const [amount, setAmount] = useState(current ? String(current.amount) : "");
+  const [startsOn, setStartsOn] = useState(hasRates ? nextMonth : thisMonth);
+  const [errors, setErrors] = useState({});
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  return (
+    <Modal title={hasRates ? "Change monthly dues" : "Set monthly dues"} onClose={onClose}>
+      <form
+        noValidate
+        className="space-y-4"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          setBusy(true);
+          setError("");
+          setErrors({});
+          try {
+            await send("/api/admin/dues/rates", "POST", { amount, startsOn });
+            onDone(`Monthly dues set to ${ghs(amount)} from ${fmtMonth(`${startsOn}-01T00:00:00Z`)}.`);
+          } catch (err) {
+            setErrors(err.fields || {});
+            setError(err.message);
+            setBusy(false);
+          }
+        }}
+      >
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label className="block font-label-md text-label-md mb-1" htmlFor="rate-amount">
+              Per month (GHS)
+            </label>
+            <input
+              id="rate-amount"
+              type="number"
+              min="1"
+              step="0.01"
+              inputMode="decimal"
+              className={input}
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              autoFocus
+            />
+            {errors.amount && <p className="text-error text-body-sm mt-1">{errors.amount}</p>}
+          </div>
+          <div>
+            <label className="block font-label-md text-label-md mb-1" htmlFor="rate-start">
+              Starting from
+            </label>
+            <MonthPicker
+              id="rate-start"
+              min={hasRates ? thisMonth : undefined}
+              max="2099-12"
+              inputClassName={`${input} w-full`}
+              value={startsOn}
+              onChange={setStartsOn}
+            />
+            {errors.startsOn && <p className="text-error text-body-sm mt-1">{errors.startsOn}</p>}
           </div>
         </div>
-    </div>
-    </>
+        <p className="text-body-sm text-on-surface-variant">
+          {hasRates
+            ? "Months before this keep the amount they had, so nobody's past dues change."
+            : "Members owe this every month from this month (or from the month they joined, if later). It can start in the past, e.g. the beginning of the academic year."}
+        </p>
+        {error && (
+          <p className="text-error text-body-sm" role="alert">
+            {error}
+          </p>
+        )}
+        <button type="submit" disabled={busy} className="w-full bg-primary text-on-primary py-2.5 rounded-full font-label-md text-label-md disabled:opacity-60">
+          {busy ? "Saving…" : "Save"}
+        </button>
+      </form>
+    </Modal>
+  );
+}
+
+function PaymentModal({ row, onClose, onDone }) {
+  const l = row.ledger;
+  const [amount, setAmount] = useState(String(l.balance > 0 ? l.balance : l.rate || ""));
+  const [extraAs, setExtraAs] = useState("ahead");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const extra = Math.round((Number(amount) - Math.max(0, l.balance)) * 100) / 100;
+  return (
+    <Modal title="Record a payment" onClose={onClose}>
+      <p className="font-body-md text-body-md text-on-surface">
+        {row.name}{" "}
+        {l.balance > 0 ? (
+          <>
+            owes <strong>{ghs(l.balance)}</strong>.
+          </>
+        ) : (
+          <>is up to date{l.paidThrough ? ` (paid to ${fmtMonth(l.paidThrough)})` : ""}.</>
+        )}
+      </p>
+      <form
+        noValidate
+        className="space-y-4"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          setBusy(true);
+          setError("");
+          try {
+            const gift = extra > 0 && extraAs === "gift";
+            await send("/api/admin/dues/payments", "POST", { userId: row.id, amount, extra: extraAs });
+            onDone(gift ? `Recorded ${ghs(amount)} from ${row.name}, including a ${ghs(extra)} gift.` : `Recorded ${ghs(amount)} from ${row.name}.`);
+          } catch (err) {
+            setError(err.message);
+            setBusy(false);
+          }
+        }}
+      >
+        <div>
+          <label className="block font-label-md text-label-md mb-1" htmlFor="pay-amount">
+            Amount received (GHS)
+          </label>
+          <input
+            id="pay-amount"
+            type="number"
+            min="0.01"
+            step="0.01"
+            inputMode="decimal"
+            className={input}
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+            autoFocus
+          />
+          <p className="text-[12px] text-on-surface-variant mt-1">Any amount is fine.</p>
+        </div>
+        {extra > 0 && (
+          <fieldset className="rounded-lg border border-outline-variant p-3 space-y-2">
+            <legend className="px-1 font-label-md text-label-md">The extra {ghs(extra)} is…</legend>
+            {[
+              ["ahead", "Paid ahead", "Counts towards their coming months."],
+              ["gift", "A gift to the society", "Listed privately under Donations; not counted as dues."],
+            ].map(([value, label, hint]) => (
+              <label key={value} className="flex items-start gap-2 cursor-pointer text-body-sm">
+                <input type="radio" name="extra" checked={extraAs === value} onChange={() => setExtraAs(value)} className="mt-1 accent-primary" />
+                <span>
+                  <span className="block text-on-surface">{label}</span>
+                  <span className="block text-on-surface-variant">{hint}</span>
+                </span>
+              </label>
+            ))}
+          </fieldset>
+        )}
+        {error && (
+          <p className="text-error text-body-sm" role="alert">
+            {error}
+          </p>
+        )}
+        <button type="submit" disabled={busy} className="w-full bg-primary text-on-primary py-2.5 rounded-full font-label-md text-label-md disabled:opacity-60">
+          {busy ? "Saving…" : "Record payment"}
+        </button>
+      </form>
+    </Modal>
+  );
+}
+
+function MembershipModal({ row, settings, onClose, onDone }) {
+  const [enrolled, setEnrolled] = useState(row.enrolledAt ? row.enrolledAt.slice(0, 7) : "");
+  const [endsAt, setEndsAt] = useState(row.membershipEndsAt ? row.membershipEndsAt.slice(0, 10) : "");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const thisMonth = new Date().toISOString().slice(0, 7);
+
+  async function save(body, message) {
+    setBusy(true);
+    setError("");
+    try {
+      const r = await send(`/api/admin/students/${row.id}/membership`, "PATCH", body);
+      onDone(
+        `${row.name}: ${message} ${fmtDate(r.membershipEndsAt)}.${r.status === "APPROVED" && row.status === "ALUMNI" ? " Their login is open again." : ""}`,
+      );
+    } catch (err) {
+      setError(err.message);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal title={`Membership: ${row.name}`} onClose={onClose}>
+      {row.status === "ALUMNI" && (
+        <p className="text-body-sm bg-surface-container-low rounded-lg p-3">
+          Their membership has ended and they can no longer log in. Set a later end date to reopen it.
+        </p>
+      )}
+      <div className="space-y-2">
+        <label className="block font-label-md text-label-md" htmlFor="m-enrolled">
+          Enrolled at GCTU
+        </label>
+        <div className="flex gap-2 items-start">
+          <MonthPicker id="m-enrolled" max={thisMonth} className="flex-1" inputClassName={`${input} w-full`} value={enrolled} onChange={setEnrolled} />
+          <button
+            type="button"
+            disabled={busy || !enrolled}
+            onClick={() => save({ enrolledAt: enrolled }, "membership now ends")}
+            className="px-4 py-2.5 rounded-full bg-primary text-on-primary font-label-md text-label-md disabled:opacity-50 whitespace-nowrap"
+          >
+            Save
+          </button>
+        </div>
+        <p className="text-[12px] text-on-surface-variant">The end date is worked out as {monthsLabel(settings.membershipMonths)} after this month.</p>
+      </div>
+      <div className="space-y-2 pt-2 border-t border-surface-variant">
+        <label className="block font-label-md text-label-md" htmlFor="m-ends">
+          Or set the end date by hand
+        </label>
+        <div className="flex gap-2">
+          <input id="m-ends" type="date" className={input} value={endsAt} onChange={(e) => setEndsAt(e.target.value)} />
+          <button
+            type="button"
+            disabled={busy || !endsAt}
+            onClick={() => save({ membershipEndsAt: endsAt }, "membership ends")}
+            className="px-4 rounded-full border border-primary text-primary font-label-md text-label-md disabled:opacity-50 whitespace-nowrap"
+          >
+            Set date
+          </button>
+        </div>
+        <p className="text-[12px] text-on-surface-variant">
+          For example when a student needs more time to finish. Dates set by hand are kept if the rules change.
+        </p>
+      </div>
+      {error && (
+        <p className="text-error text-body-sm" role="alert">
+          {error}
+        </p>
+      )}
+    </Modal>
+  );
+}
+
+function RulesModal({ settings, onClose, onDone }) {
+  const [years, setYears] = useState(String(Math.floor(settings.membershipMonths / 12)));
+  const [months, setMonths] = useState(String(settings.membershipMonths % 12));
+  const [days, setDays] = useState(settings.reminderDays.join(", "));
+  const [errors, setErrors] = useState({});
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  return (
+    <Modal title="Membership rules" onClose={onClose}>
+      <form
+        noValidate
+        className="space-y-4"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          setBusy(true);
+          setError("");
+          setErrors({});
+          try {
+            const r = await send("/api/admin/dues/settings", "PUT", {
+              membershipMonths: Number(years) * 12 + Number(months),
+              reminderDays: days
+                .split(",")
+                .map((d) => Number(d.trim()))
+                .filter(Boolean),
+            });
+            onDone(`Membership rules saved.${r.moved ? ` ${r.moved} end date${r.moved === 1 ? "" : "s"} updated.` : ""}`);
+          } catch (err) {
+            setErrors(err.fields || {});
+            setError(err.message);
+            setBusy(false);
+          }
+        }}
+      >
+        <div>
+          <p className="font-label-md text-label-md mb-1">Logins close after</p>
+          <div className="grid grid-cols-2 gap-3">
+            <label className="flex items-center gap-2">
+              <input type="number" min="1" max="10" className={input} value={years} onChange={(e) => setYears(e.target.value)} aria-label="Years" /> years
+            </label>
+            <label className="flex items-center gap-2">
+              <input type="number" min="0" max="11" className={input} value={months} onChange={(e) => setMonths(e.target.value)} aria-label="Months" /> months
+            </label>
+          </div>
+          {errors.membershipMonths && <p className="text-error text-body-sm mt-1">{errors.membershipMonths}</p>}
+          <p className="text-[12px] text-on-surface-variant mt-1">Counted from the month the student enrolled at GCTU.</p>
+        </div>
+        <div>
+          <label className="block font-label-md text-label-md mb-1" htmlFor="r-days">
+            Remind students with unpaid dues (days before)
+          </label>
+          <input id="r-days" className={input} value={days} onChange={(e) => setDays(e.target.value)} placeholder="60, 14" />
+          {errors.reminderDays && <p className="text-error text-body-sm mt-1">{errors.reminderDays}</p>}
+          <p className="text-[12px] text-on-surface-variant mt-1">Each reminder goes by email, and by SMS if they gave a phone number.</p>
+        </div>
+        {error && (
+          <p className="text-error text-body-sm" role="alert">
+            {error}
+          </p>
+        )}
+        <button type="submit" disabled={busy} className="w-full bg-primary text-on-primary py-2.5 rounded-full font-label-md text-label-md disabled:opacity-60">
+          {busy ? "Saving…" : "Save rules"}
+        </button>
+      </form>
+    </Modal>
   );
 }

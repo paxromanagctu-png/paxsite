@@ -7,23 +7,25 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "migrate": "dotenv -e .env.local -- npx prisma migrate dev"
+    "migrate": "dotenv -e .env.local -- npx prisma migrate dev",
+    "check:content": "node scripts/check-content.mjs",
+    "icons": "node scripts/icons.mjs",
+    "prebuild": "node scripts/icons.mjs",
+    "check:rls": "dotenv -e .env.local -- node scripts/check-rls.mjs"
   },
   "dependencies": {
     "@paystack/inline-js": "^2.24.0",
     "@prisma/client": "^6.19.3",
-    "bcrypt": "^6.0.0",
     "bcryptjs": "^3.0.3",
     "cloudinary": "^2.10.0",
-    "cuid": "^3.0.0",
-    "framer-motion": "^13.0.0",
     "next": "^15.0.0",
     "next-auth": "^4.24.15",
-    "nodemailer": "^7.0.13",
+    "nodemailer": "^10.6.3",
+    "pdf-lib": "^1.17.1",
     "prisma": "^6.19.3",
+    "qrcode": "^1.5.4",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0",
-    "resend": "^6.18.1"
+    "react-dom": "^19.0.0"
   },
   "devDependencies": {
     "@tailwindcss/container-queries": "^0.1.1",
@@ -32,5 +34,10 @@
     "dotenv-cli": "^11.0.0",
     "postcss": "^8.4.38",
     "tailwindcss": "^3.4.4"
+  },
+  "overrides": {
+    "next-auth": {
+      "nodemailer": "$nodemailer"
+    }
   }
 }

@@ -2,10 +2,21 @@
 
 import { useState } from "react";
 
-const QUICK_AMOUNTS = [50, 100, 200];
+const DEFAULT_LABELS = {
+  customAmount: "Custom Amount (GHS)",
+  customPlaceholder: "Enter amount",
+  name: "Full Name",
+  email: "Email Address",
+  anonymous: "Give anonymously",
+  button: "Give GHS {amount} Now", // {amount} is replaced with the chosen amount
+  success: "Thank you for your generous gift!",
+};
 
-export default function DonateForm() {
-  const [amount, setAmount] = useState(100);
+/** amounts: quick-pick amounts in GHS; labels: editable wording (Content → Support Us). */
+export default function DonateForm({ amounts = [50, 100, 200], labels: labelsProp }) {
+  const labels = { ...DEFAULT_LABELS, ...labelsProp };
+  const QUICK_AMOUNTS = amounts.length ? amounts : [50, 100, 200];
+  const [amount, setAmount] = useState(QUICK_AMOUNTS[Math.min(1, QUICK_AMOUNTS.length - 1)]);
   const [customAmount, setCustomAmount] = useState("");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -42,7 +53,8 @@ export default function DonateForm() {
       email,
       amount: Math.round(effectiveAmount * 100), // GHS -> pesewas
       currency: "GHS",
-      metadata: { name: isAnonymous ? "Anonymous" : name },
+      // Lets the Paystack webhook record the gift if this page is closed before it confirms.
+      metadata: { type: "donation", name: isAnonymous ? "Anonymous" : name, isAnonymous },
       onSuccess: (transaction) => {
         fetch("/api/payments/verify", {
           method: "POST",
@@ -59,7 +71,7 @@ export default function DonateForm() {
           .then((data) => {
             if (data.error) throw new Error(data.error);
             setStatus("success");
-            setMessage("Thank you for your generous gift!");
+            setMessage(labels.success);
           })
           .catch((err) => {
             setStatus("error");
@@ -76,7 +88,7 @@ export default function DonateForm() {
 
   return (
     <form className="space-y-stack-md" onSubmit={handlePay}>
-      <div className="grid grid-cols-3 gap-3">
+      <div className={`grid gap-3 ${QUICK_AMOUNTS.length >= 3 ? "grid-cols-3" : "grid-cols-2"}`}>
         {QUICK_AMOUNTS.map((amt) => (
           <button
             key={amt}
@@ -98,11 +110,11 @@ export default function DonateForm() {
 
       <div>
         <label className="block font-label-md text-label-md text-on-surface mb-2 uppercase">
-          Custom Amount (GHS)
+          {labels.customAmount}
         </label>
         <input
           className="w-full bg-surface-container-low border border-outline-variant rounded-lg px-4 py-3 font-body-md text-body-md text-on-surface focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all"
-          placeholder="Enter amount"
+          placeholder={labels.customPlaceholder}
           type="number"
           min="1"
           value={customAmount}
@@ -113,7 +125,7 @@ export default function DonateForm() {
       <div className="space-y-4">
         <div>
           <label className="block font-label-md text-label-md text-on-surface mb-2 uppercase">
-            Full Name
+            {labels.name}
           </label>
           <input
             className="w-full bg-surface-container-low border border-outline-variant rounded-lg px-4 py-3 font-body-md text-body-md text-on-surface focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all"
@@ -127,7 +139,7 @@ export default function DonateForm() {
         </div>
         <div>
           <label className="block font-label-md text-label-md text-on-surface mb-2 uppercase">
-            Email Address
+            {labels.email}
           </label>
           <input
             className="w-full bg-surface-container-low border border-outline-variant rounded-lg px-4 py-3 font-body-md text-body-md text-on-surface focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all"
@@ -152,7 +164,7 @@ export default function DonateForm() {
           className="font-body-sm text-body-sm text-on-surface-variant cursor-pointer"
           htmlFor="anonymous"
         >
-          Give anonymously
+          {labels.anonymous}
         </label>
       </div>
 
@@ -171,7 +183,7 @@ export default function DonateForm() {
         type="submit"
         disabled={status === "processing"}
       >
-        <span>{status === "processing" ? "Processing..." : `Give GHS ${effectiveAmount || 0} Now`}</span>
+        <span>{status === "processing" ? "Processing..." : labels.button.replace("{amount}", String(effectiveAmount || 0))}</span>
         <span className="material-symbols-outlined" style={{ fontSize: "20px" }}>
           volunteer_activism
         </span>

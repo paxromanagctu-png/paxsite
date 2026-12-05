@@ -4,10 +4,14 @@ export default function sitemap() {
   const staticRoutes = [
     "",
     "/about",
+    "/about/history",
+    "/about/past-executives",
+    "/contact",
     "/gallery",
     "/library",
     "/announcements",
     "/support-us",
+    "/privacy-policy",
     "/login",
     "/register",
   ];

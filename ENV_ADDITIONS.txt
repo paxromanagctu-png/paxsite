@@ -1,0 +1,41 @@
+Add these to your existing .env.local (do not remove anything already there):
+
+ARKESEL_API_KEY=your_arkesel_api_key_here
+ARKESEL_SENDER_ID=your_approved_sender_id_here
+ARKESEL_LOW_BALANCE_THRESHOLD=20
+CRON_SECRET=generate_a_random_string_here
+
+Generate CRON_SECRET the same way you generated NEXTAUTH_SECRET:
+  openssl rand -base64 32
+
+Also add CRON_SECRET to your Vercel project's Environment Variables (Settings >
+Environment Variables) — Vercel's cron scheduler reads it from there to call
+the balance-check endpoint, the same as any other server env var.
+
+# Contact page: where website messages are emailed (optional; defaults to MAIL_FROM_ADDRESS)
+CONTACT_INBOX_EMAIL=
+
+# Paystack webhook (no new variable: it is signed with PAYSTACK_SECRET_KEY).
+# In the Paystack dashboard → Settings → API Keys & Webhooks, set the Webhook URL to:
+#   https://<your-domain>/api/payments/webhook
+# (use the live URL with the live secret key, and the test URL with the test key)
+
+# Scheduled job: one daily job now (/api/cron/daily). CRON_SECRET must be set and at least
+# 16 characters, or the scheduled routes refuse every call.
+# CRON_SECRET=<long random string>
+
+# Seeding the first admin (npm prisma db seed). Optional; without a password a random one is printed once.
+# SEED_ADMIN_EMAIL=admin@paxromanagctu.com
+# SEED_ADMIN_PASSWORD=<choose one>
+
+# Development only: log emails (and write them to .next/mail-dry-run.log) instead of sending.
+# MAIL_DRY_RUN=1
+
+# --- Two-step sign-in for admins -------------------------------------------------
+# Encrypts the authenticator-app secrets stored in the database. At least 32
+# characters; generate one with:
+#   node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
+# Set it on Vercel BEFORE any admin turns on two-step sign-in, and never change it
+# afterwards: changing it means every admin has to set two-step sign-in up again
+# (another admin can reset theirs from Admins & Password).
+TWO_FACTOR_KEY=

@@ -1,8 +1,10 @@
+import { requireOpenLogin } from "@/lib/portalGuard";
 import AdminSidebar from "@/components/AdminSidebar";
 
-export default function AdminPortalLayout({ children }) {
+export default async function AdminPortalLayout({ children }) {
+  await requireOpenLogin("ADMIN");
   return (
-    <div className="antialiased min-h-screen flex">
+    <div className="portal-shell antialiased min-h-screen flex">
       <AdminSidebar />
       {children}
     </div>

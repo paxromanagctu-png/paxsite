@@ -1,0 +1,30 @@
+# On every push and pull request: install exactly what's locked, look for known
+# critical vulnerabilities and leaked secrets, and check the editable content.
+name: Checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Known vulnerabilities (critical)
+        run: npm audit --audit-level=critical
+      - name: Content definitions match their views
+        run: npm run check:content
+      # The gitleaks CLI (the GitHub Action version needs a licence for organisation accounts).
+      - name: Secrets committed to git
+        run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:latest detect --source /repo --redact --verbose

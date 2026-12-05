@@ -1,0 +1,423 @@
+# Pax Romana GCTU platform: handoff
+
+> **Built by Frank, and given to Pax Romana GCTU as a donation from the 2026 batch.**
+> May it serve the society well for many years. Please keep this document up to date when you change the platform.
+
+Written December 2026.
+
+This document has two parts:
+
+- **Part 1, for the executive committee:** what the platform does, and how to run it day to day. No technical knowledge needed.
+- **Part 2, for whoever maintains the code:** how it's built, how to set it up, deploy it and change it safely.
+
+---
+
+## Contents
+
+**Part 1: Running the platform**
+1. [What the platform is](#1-what-the-platform-is)
+2. [The public website](#2-the-public-website)
+3. [The student portal](#3-the-student-portal)
+4. [The admin portal](#4-the-admin-portal)
+5. [Every academic year: handover checklist](#5-every-academic-year-handover-checklist)
+6. [Accounts and services the society owns](#6-accounts-and-services-the-society-owns)
+
+**Part 2: Maintaining the code**
+
+7. [Technology](#7-technology)
+8. [Setting up a computer to work on it](#8-setting-up-a-computer-to-work-on-it)
+9. [Settings (environment variables)](#9-settings-environment-variables)
+10. [How the code is organised](#10-how-the-code-is-organised)
+11. [The data](#11-the-data)
+12. [How the main features work](#12-how-the-main-features-work)
+13. [Security](#13-security)
+14. [Deploying](#14-deploying)
+15. [Common tasks](#15-common-tasks)
+16. [Troubleshooting](#16-troubleshooting)
+17. [Current state and what's left](#17-current-state-and-whats-left)
+
+---
+
+# Part 1: Running the platform
+
+## 1. What the platform is
+
+One website that does three jobs:
+
+| | Who uses it | What for |
+|---|---|---|
+| **Public website** | Anyone | Learn about the society, its history and executives; announcements; gallery; spiritual library; donate; contact; newsletter |
+| **Student portal** | Approved members | Pay monthly dues, download receipts, read announcements (including members-only ones), manage their profile |
+| **Admin portal** | The executive committee | Approve members, send announcements by email and SMS, manage dues, donations and the society's finances, edit every word and photo on the website, see a log of everything that happens |
+
+There are only two kinds of account: **members** (students) and **admins** (executives).
+
+## 2. The public website
+
+| Page | Address | Notes |
+|---|---|---|
+| Home | `/` | Hero slideshow, introduction, latest highlights |
+| About Us | `/about` | Mission and leadership; **Our History** at `/about/history` (members can share stories) and **Past Executives** at `/about/past-executives` |
+| Announcements | `/announcements` | Public announcements only; members-only ones appear in the student portal |
+| Gallery | `/gallery` | Photo and video albums |
+| Spiritual Library | `/library` | Daily readings (`/library/daily-prayers`), St Augustine's Confessions (`/library/confess`), hymns and prayers links |
+| Support Us | `/support-us` | Online donations through Paystack; public list of patrons |
+| Contact | `/contact` | Messages arrive in the admin portal and by email |
+| Privacy Policy | `/privacy-policy` | |
+| Register / Log in | `/register`, `/login` | Plus `/forgot-password` |
+
+**Every word, link and photo on these pages can be changed in the admin portal** (Content Management), with a preview before saving. No code is needed.
+
+## 3. The student portal
+
+1. A student **registers** at `/register`: name, email, student ID, phone, the month they started at GCTU, and a password. They get a "we've received your registration" email.
+2. An admin **approves** them (Member Approvals), and they get a welcome email. If an admin rejects them, they get a polite email and their details are deleted.
+3. Once approved they can sign in and see:
+   - **Dashboard:** their dues standing, the monthly amount, what they've paid, when their membership ends, the latest announcements, and recent payments.
+   - **Announcements:** every published announcement, including members-only ones.
+   - **Payments:** pay dues online (card or mobile money through Paystack), see their history, and download a **PDF receipt** for each payment.
+   - **Profile:** change their details and password.
+
+**Dues are monthly.** A member owes the monthly amount for every month from when they joined until their membership ends.
+
+- **Paying more than they owe:** the member chooses whether the extra **pays future months ahead** or is a **gift to the society**.
+- **When membership ends:** this is worked out from the enrollment month, 4 years and 3 months by default (Dues → Rules). The login closes automatically when it ends.
+- **Reminders:** members get dues reminders before their membership ends, and a goodbye message when it does.
+
+## 4. The admin portal
+
+Sign in at `/login` with an admin account; you land on `/portal/admin`.
+
+| Section | What you do there |
+|---|---|
+| **Dashboard** | Live figures (members, dues this month, outstanding, gifts) and a **Needs your attention** list: registrations, unread messages, stories to review, memberships ending soon, and more |
+| **Member Approvals** | Approve or reject registrations (searchable) |
+| **Announcements** | Write announcements. Choose who sees them (everyone, public only, or students only), save drafts, publish, and send by **email and SMS** |
+| **Content Management** | Edit every page's text and photos, executives, past executives, society people, history stories, gallery albums, patrons, and **every automatic email** (Content → Emails), each with a preview |
+| **Messages** | Messages sent through the Contact page |
+| **Dues Management** | Set the monthly amount (a change applies only from a chosen month, so past dues never change), record cash or bank payments, adjust a member's membership dates, see who owes what. **PDF and CSV reports** |
+| **Donations** | Patrons, cash donations, and whether each donor is shown publicly |
+| **Finance** | Everything received and spent: dues, donations and gifts, **offerings**, other income, and **spending**. Pick any period (month, academic year, custom dates…). **Money in / Money out** records offerings and spending by hand. Mistakes are **voided with a reason**, never deleted. **PDF report** for the treasurer, plus CSV |
+| **Activity Log** | A record of everything that changes on the platform: who did it and when. It can't be edited or deleted. Filter by area, person and date; **PDF or CSV** |
+| **Admins & Password** | The admin team, **invite a new admin** by email, remove someone's admin access, your own password, and **two-step sign-in** |
+
+### Two-step sign-in (strongly recommended for every admin)
+
+Admins can see members' details and the society's money records. Turn on two-step sign-in under **Admins & Password → Two-step sign-in**:
+
+1. Install an authenticator app on your phone: Google Authenticator, Microsoft Authenticator or Authy.
+2. Scan the QR code, then type the 6-digit code the app shows.
+3. **Save the 10 recovery codes** somewhere safe, away from your phone. Each one lets you sign in once if you lose your phone.
+
+From then on, signing in asks for your password **and** the current code from the app. If you lose your phone *and* your recovery codes, another admin can reset yours from the admin team list.
+
+## 5. Every academic year: handover checklist
+
+When a new executive committee takes over:
+
+1. **Outgoing president or secretary:** go to **Admins & Password → Invite an admin** and invite each new executive by email. Each one sets their own password; nobody shares a login.
+2. **New executives:** accept the invitation, sign in, and **turn on two-step sign-in**.
+3. **Outgoing executives:** a remaining admin removes their access (**Remove**). Their account stays as a member account, and their past actions stay in the Activity Log.
+4. Update **Content Management → Executives** (and move the outgoing ones to Past Executives).
+5. **Treasurer:**
+   - Download the year's **Finance PDF report** (period: the academic year) and the **Dues PDF report** for the records.
+   - Check the monthly dues amount under **Dues → Change monthly dues**. A new amount applies only from the month you choose.
+6. Make sure the society still controls the accounts in [section 6](#6-accounts-and-services-the-society-owns), and that the logins have been passed on safely, never by WhatsApp or plain email.
+7. If someone technical maintains the site, give them this document.
+
+## 6. Accounts and services the society owns
+
+The platform depends on these accounts. **They should belong to a society email address, not a student's personal email,** and be handed over every year.
+
+| Service | What it's for | What happens if it lapses |
+|---|---|---|
+| **GitHub** (repository `paxromanagctu-png/paxsite`) | The code | The site keeps running, but nobody can change it |
+| **Vercel** | Hosts the website, runs the daily job | **The site goes offline** |
+| **Supabase** | The database (members, payments, content) | **The site stops working.** The free tier pauses after a week without use; the daily job keeps it awake |
+| **Paystack** | Online dues and donations | Online payments stop |
+| **Cloudinary** | Photos and videos | Images stop loading |
+| **Email (SMTP)** account | All automatic emails | Emails stop (registrations, receipts, resets) |
+| **Arkesel** | SMS announcements and reminders | SMS stops. The dashboard warns when the balance is low |
+| **Domain name** (`paxromanagctu.com`) | The web address | **The site becomes unreachable.** Renew it every year |
+
+---
+
+# Part 2: Maintaining the code
+
+## 7. Technology
+
+| Part | What's used |
+|---|---|
+| Framework | **Next.js 15** (App Router), React 19, plain JavaScript (no TypeScript) |
+| Styling | Tailwind CSS 3 with the design tokens in `tailwind.config.js` (Material-style names: `primary`, `surface-container-lowest`, `font-headline-md`…) |
+| Database | PostgreSQL: **Supabase** in production, **Docker** locally. Accessed only through **Prisma 6** |
+| Sign-in | **NextAuth 4** with email and password, JWT sessions (7 days), bcrypt password hashes |
+| Payments | **Paystack** (inline checkout in the browser, plus a signed webhook) |
+| Email | **nodemailer 10** over SMTP |
+| SMS | **Arkesel** |
+| Images | **Cloudinary** |
+| PDFs | **pdf-lib** (reports and receipts, drawn on the server) |
+| Hosting | **Vercel**, with one daily scheduled job (`vercel.json`) |
+
+## 8. Setting up a computer to work on it
+
+You need Node.js 22, Docker and git.
+
+```bash
+git clone git@github.com:paxromanagctu-png/paxsite.git
+cd paxsite
+npm install --include=dev
+
+# Local database (Postgres on port 5434, plus a "shadow" database for migrations)
+docker run -d --name pax-db -p 5434:5432 -e POSTGRES_USER=pax -e POSTGRES_PASSWORD=pax_local_dev -e POSTGRES_DB=paxromana postgres:16
+docker exec pax-db psql -U pax -c "CREATE DATABASE paxromana_shadow"
+
+# Settings: create .env.local (see section 9), with
+#   DATABASE_URL=postgresql://pax:pax_local_dev@localhost:5434/paxromana
+#   DIRECT_URL=postgresql://pax:pax_local_dev@localhost:5434/paxromana
+
+npx dotenv -e .env.local -- npx prisma migrate deploy   # create the tables
+npx dotenv -e .env.local -- node prisma/seed.js         # first admin (prints a one-time password)
+npm run dev                                             # http://localhost:3000
+```
+
+**Watch out:** if your shell sets `NODE_ENV=production`, npm silently skips the development packages (Tailwind and others), and the dev server fails with "Cannot find module 'tailwindcss'". Always use `npm install --include=dev`, or remove `NODE_ENV` from your shell profile.
+
+Useful scripts:
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Development server |
+| `npm run build` | Production build (runs `npm run icons` first) |
+| `npm run migrate` | Create and apply a new migration after editing `prisma/schema.prisma` (development) |
+| `npm run check:content` | Checks every editable-content definition matches its preview (run after editing content definitions) |
+| `npm run check:rls` | Checks every database table is closed to Supabase's public API (see section 13) |
+| `npm run icons` | Rebuilds the icon font (see section 15) |
+
+To try emails without sending them, add `MAIL_DRY_RUN=1` to `.env.local`. Emails are then printed and written to `.next/mail-dry-run.log` instead (development only).
+
+## 9. Settings (environment variables)
+
+Set these in `.env.local` locally, and in **Vercel → Project → Settings → Environment Variables** for the live site. **Never commit them to git.**
+
+| Variable | Needed | What it is |
+|---|---|---|
+| `DATABASE_URL` | Yes | Postgres connection used by the site. On Supabase, the **pooled** connection string |
+| `DIRECT_URL` | Yes | Direct (not pooled) connection, used by migrations |
+| `NEXTAUTH_SECRET` | Yes | Signs sign-in sessions. Long and random (`openssl rand -base64 32`). Changing it signs everyone out |
+| `NEXTAUTH_URL` | Yes | The site's address, e.g. `https://paxromanagctu.com` |
+| `NEXT_PUBLIC_SITE_URL` | Yes | Same address; used in emails, the sitemap and search-engine data |
+| `PAYSTACK_SECRET_KEY` | Yes | Paystack secret key (`sk_test_…` for testing, `sk_live_…` live). Also verifies the webhook |
+| `NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY` | Yes | Paystack public key (`pk_…`), matching the secret key's mode |
+| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Yes | Cloudinary account |
+| `MAIL_HOST`, `MAIL_PORT`, `MAIL_ENCRYPTION`, `MAIL_USERNAME`, `MAIL_PASSWORD` | Yes | SMTP server for outgoing email |
+| `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME` | Yes | Who emails come from |
+| `CONTACT_INBOX_EMAIL` | No | Where contact-form messages are emailed (defaults to `MAIL_FROM_ADDRESS`) |
+| `ARKESEL_API_KEY`, `ARKESEL_SENDER_ID` | For SMS | Arkesel account and approved sender ID |
+| `ARKESEL_LOW_BALANCE_THRESHOLD` | No | SMS balance that triggers a warning (default 20) |
+| `CRON_SECRET` | Yes | Protects the daily job. **At least 16 characters**, or the job refuses every call |
+| `TWO_FACTOR_KEY` | Yes | Encrypts two-step sign-in secrets. **At least 32 characters. Never change it** once admins use two-step sign-in, or they all have to set it up again |
+| `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` | No | Only for `prisma/seed.js` (first admin) |
+| `MAIL_DRY_RUN` | No | `1` = don't send emails (development only) |
+
+**In Paystack's dashboard** (Settings → API Keys & Webhooks), set the **webhook URL** to `https://<your-domain>/api/payments/webhook`. Use the test URL with test keys and the live URL with live keys.
+
+## 10. How the code is organised
+
+```
+app/
+  (site)/            public pages (share the navbar and footer in (site)/layout.jsx)
+  portal/admin/      admin portal pages
+  portal/student/    student portal pages
+  login, register, forgot-password, reset-password, admin-invite/   sign-in pages
+  preview/[page]/    previews used by Content Management
+  api/               server endpoints
+    admin/           admin-only endpoints (each checks the admin role first)
+    auth/            NextAuth, registration, password reset
+    payments/        verify (browser) and webhook (Paystack)
+    receipts/[id]/   PDF receipt (owner or admin)
+    cron/daily/      the daily job
+  not-found.jsx, error.jsx, global-error.jsx
+components/
+  content-views/     the page markup for every editable page (also used for previews)
+  content/           Content Management editor parts
+  gallery-admin/     gallery editor
+lib/                 server logic (see section 12); files say at the top what they do
+prisma/
+  schema.prisma      the data model
+  migrations/        every database change, in order
+  seed.js            creates the first admin
+scripts/             check-content, check-rls, icons
+docs/                this document and UPGRADE_PLAN.md
+middleware.js        portal redirects, closed-session handling, cross-site write blocking
+next.config.mjs      security headers and the content security policy
+vercel.json          the daily job schedule (07:00 UTC)
+```
+
+## 11. The data
+
+The main tables in `prisma/schema.prisma`:
+
+| Model | What it holds |
+|---|---|
+| `User` | Members and admins: role (`STUDENT`/`ADMIN`), status (`PENDING`/`APPROVED`/`REJECTED`/`ALUMNI`), enrollment and membership dates, password hash, two-step sign-in fields |
+| `DuesRate` | The monthly dues amount and the month it starts from (history kept) |
+| `Payment` | Every dues payment and donation (online or recorded by an admin). References starting `MANUAL-` were recorded by hand; `-GIFT` marks the gift part of a dues payment |
+| `Patron` | Donors, and whether they're shown publicly |
+| `FinanceEntry` | Offerings, other income and spending recorded by hand. Never deleted, only voided |
+| `Announcement`, `MessageLog`, `NewsletterSubscriber` | Announcements and what was sent to whom |
+| `SiteContent` | Every edited piece of website text (unedited text uses the defaults in `lib/content/definitions/`) |
+| `Executive`, `SocietyPerson`, `HistoryEntry`, `Gallery*` | The content collections |
+| `ContactMessage` | Contact-form messages |
+| `AuditLog` | The Activity Log |
+| `VerificationToken`, `AdminInvite` | Password-reset links and admin invitations (stored hashed) |
+| `RateLimit` | Counters that slow down repeated sign-in and form attempts |
+
+**Changing the data model:** edit `schema.prisma`, run `npm run migrate`, commit the new folder in `prisma/migrations/`. On Supabase, new tables also need row-level security (section 13).
+
+## 12. How the main features work
+
+**Editable content.**
+- **Definitions:** each editable page has a definition in `lib/content/definitions/<slug>.js`, listing its fields, defaults and hints. It's registered in `definitions/index.js`.
+- **Markup:** each page also has a view in `components/content-views/` that renders it, registered in `content-views/index.js`.
+- **Reading text:** pages read their text with `getPageContent(slug)`. Edits are stored in `SiteContent`.
+- **Checking:** `npm run check:content` makes sure the two sides agree.
+
+To make new text editable, add a field to the definition and use `c["<key>"]` in the view.
+
+**Dues** (`lib/dues.js`).
+- **The ledger:** `computeLedger()` adds up the monthly rate for every billable month, minus everything the member paid, and works out how far ahead they're paid.
+- **Recording payments:** `recordDuesPayment()` splits an overpayment into dues and a gift when the member chooses "gift".
+
+**Payments** (`lib/payments.js`).
+- **Two paths:** both the browser confirmation (`/api/payments/verify`) and Paystack's **webhook** (`/api/payments/webhook`) call `recordPaystackPayment()`. That means a payment is recorded even if the payer closes the tab.
+- **Verification:** every payment is re-checked with Paystack's API.
+- **Duplicates:** references are unique, so a payment can never be counted twice.
+
+**Emails** (`lib/email.js`, `lib/emailTemplates.js`).
+- **System emails:** every automatic email is `sendSystemEmail(kind, to, vars)`, using the text from Content → Emails. It never throws, so a mail problem doesn't break the action that sent it.
+- **Bulk email:** announcements use `sendBulkEmail`. Subscribers who aren't members get a signed unsubscribe link (`lib/unsubscribe.js`).
+
+**The daily job** (`/api/cron/daily`, 07:00 UTC): it closes memberships that have ended, sends dues reminders and goodbyes (`lib/membership.js`), warns if the SMS balance is low, and clears old rate-limit counters. Its database use also keeps Supabase's free tier awake.
+
+**Reports and receipts.**
+- **Builder:** `lib/pdf.js` is a small PDF builder (letterhead, tables, page numbers).
+- **Reports:** Finance (`/api/admin/finance?format=pdf`), the Activity Log (`/api/admin/audit-log?format=pdf`) and Dues (`/api/admin/dues/export?format=pdf`).
+- **Receipts:** `lib/receiptPdf.js`. Their wording is under Content → Member Messages → Payment receipt.
+
+**Activity Log.**
+- **Writing entries:** `logActivity(action, description, actorId)` in `lib/activity.js`.
+- **Labels:** every action needs an entry in `lib/auditActions.js` (its area, label and icon).
+
+## 13. Security
+
+What's in place, and the reasoning, so nobody removes it by accident:
+
+- **Passwords:**
+  - Stored as bcrypt hashes.
+  - At least 8 characters; common passwords and the user's own name or email are refused (`lib/passwords.js`).
+  - Changing a password signs out the account's other devices.
+- **Sign-in:**
+  - The same message for an unknown email and a wrong password.
+  - Limited to 5 attempts per account and 30 per network every 15 minutes (`lib/rateLimit.js`, stored in the database so it works across servers).
+  - Admin sign-ins and failures are logged.
+- **Two-step sign-in for admins** (`lib/twoFactor.js`):
+  - Standard authenticator-app codes (TOTP).
+  - The secret is stored encrypted with `TWO_FACTOR_KEY`.
+  - A code can't be reused, and recovery codes are stored hashed.
+- **Sessions:**
+  - Admin sessions are re-checked against the database on every request, so removing someone's admin access takes effect immediately.
+  - Students are re-checked every 10 minutes.
+- **Links in emails:** password-reset links (60 minutes) and admin invitations (7 days) work once and are stored only as hashes.
+- **Payments:**
+  - The Paystack webhook signature is checked (HMAC-SHA512).
+  - Every payment is re-verified with Paystack, and currency and duplicates are checked.
+- **Requests:**
+  - Requests that change data must come from the site itself (`middleware.js`).
+  - The scheduled job requires `CRON_SECRET`.
+- **Uploads** (`lib/uploadCheck.js`):
+  - Each file's real type is checked from its contents.
+  - Only photos (and videos in the gallery) are accepted; SVG and HTML are refused.
+- **Headers** (`next.config.mjs`):
+  - A content security policy (which sites pages may load from: the site itself, Paystack, Cloudinary and Google Fonts).
+  - HSTS, nosniff, frame protection and a strict referrer policy.
+  - The portal is never cached or indexed.
+- **Database:**
+  - Every table has **row-level security** on, and Supabase's public API roles have no access (migration `lock_down_data_api`). Prisma connects as the owner, so the site is unaffected.
+  - **When you add a table, add the same to its migration** and run `npm run check:rls`.
+- **Exports:** CSV exports neutralise spreadsheet formulas; receipts are only given to their owner (or admins).
+- **Automation:** Dependabot opens weekly update PRs. GitHub Actions (`.github/workflows/checks.yml`) runs `npm audit`, the content check and a secrets scan (gitleaks).
+
+**Before launch, and every year:**
+- Rotate the secrets: `NEXTAUTH_SECRET`, SMTP, Paystack and Cloudinary.
+- Make sure SPF, DKIM and DMARC are set for the sending domain.
+- Keep Supabase backups on, and test a restore.
+
+## 14. Deploying
+
+Vercel deploys the `main` branch automatically. Every pull request gets a **preview** deployment; test there first, with Paystack **test** keys.
+
+**Database changes** must be applied to Supabase before (or as) the new code goes live:
+
+```bash
+# with DIRECT_URL / DATABASE_URL pointing at Supabase (e.g. a .env.production.local you never commit)
+npx dotenv -e .env.production.local -- npx prisma migrate deploy
+npx dotenv -e .env.production.local -- node scripts/check-rls.mjs
+```
+
+`migrate deploy` applies only the migrations Supabase doesn't have yet. **Take a backup first** (Supabase → Database → Backups).
+
+**Rolling back:** in Vercel → Deployments, promote the previous deployment. Migrations don't roll back automatically, so write a new migration that undoes the change if needed.
+
+## 15. Common tasks
+
+**Add a new icon.** Icons are Material Symbols, used as `<span className="material-symbols-outlined">icon_name</span>`. The site loads a font containing only the icons it uses. After adding a new one, run `npm run icons` (builds do it automatically), or it shows as text such as "account_balance".
+
+**Make some text editable.** See "Editable content" in section 12. Then run `npm run check:content`.
+
+**Add an automatic email.** Add a kind to `EMAIL_KINDS` and an `email(...)` group in `lib/content/definitions/emails.js`, then call `sendSystemEmail("<kind>", to, vars)`. New placeholder names also go in `fillPlaceholders` in `lib/emailTemplates.js`.
+
+**Log a new kind of activity.** Add it to `AUDIT_ACTIONS` in `lib/auditActions.js`, then call `logActivity(...)`.
+
+**Create the first admin on a fresh database.** Run `node prisma/seed.js` (with the settings loaded). Without `SEED_ADMIN_PASSWORD` it prints a one-time password; change it at once from Admins & Password.
+
+**Someone is locked out.**
+- **Forgotten password:** they use `/forgot-password`.
+- **Admin who lost their phone and recovery codes:** another admin resets their two-step sign-in.
+- **Too many attempts:** the pause lifts after 15 minutes.
+
+## 16. Troubleshooting
+
+| Problem | Likely cause |
+|---|---|
+| Dev server: "Cannot find module 'tailwindcss'" | Development packages skipped: `npm install --include=dev` |
+| Icon names show as words | Run `npm run icons` |
+| Emails don't arrive | SMTP settings; check the Vercel function logs for `[mail]` errors |
+| Payments succeed on Paystack but don't appear | Webhook URL not set in Paystack, or keys in the wrong mode (test or live) |
+| Daily job doesn't run (no reminders) | `CRON_SECRET` missing or shorter than 16 characters |
+| Site down, database errors | Supabase project paused (free tier) or out of quota |
+| Admins can't set up two-step sign-in | `TWO_FACTOR_KEY` missing on Vercel |
+| "Something went wrong" pages | Vercel → Deployments → Functions logs show the error |
+
+## 17. Current state and what's left
+
+**Built and tested** (December 2026): everything in Part 1. That includes monthly dues with pay-ahead or gift, the Paystack webhook, editable emails, the Activity Log, Finance with PDF reports, receipts, admin invites and two-step sign-in, and the security hardening in section 13.
+
+**Before going live:**
+1. Commit everything to git and deploy a **preview** on Vercel.
+2. Click through every page in a browser, on desktop and phone. Several recent screens (Finance, Admins & Password, two-step setup, the month picker, the student profile and announcements) were tested through the server but haven't been viewed in a browser.
+3. Make a full **Paystack test-mode** payment, including the webhook: dues, an overpayment as pay-ahead and as a gift, and a donation.
+4. Apply the migrations on Supabase (section 14), set every variable in section 9, and set the webhook URL.
+5. Rotate the secrets; set up email DNS (SPF, DKIM, DMARC); turn on Supabase backups.
+6. Create the real admin accounts by invitation, turn on two-step sign-in, and remove the seed admin if it's no longer needed.
+
+**Later improvements:**
+- The **Next.js 16 and Prisma 7** upgrades. They close the remaining build-time advisories; the plan and test checklist are in `docs/UPGRADE_PLAN.md`.
+- Make the Finance and admin-portal text editable in Content Management.
+- **Automated tests:** there are none yet; every feature was tested by hand.
+- A stricter content security policy using nonces. It would make every page render per visit, so it trades speed for security.
+- Photo receipts attached to spending records.
+
+---
+
+*Pax Romana GCTU · Liberation For Peace. Built by Frank as the 2026 batch's gift to the society.*

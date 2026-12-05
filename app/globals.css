@@ -1,6 +1,3 @@
-@import url("https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap");
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap");
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -81,4 +78,56 @@ body {
 }
 .animate-spin-slow {
   animation: spin 3s linear infinite;
+}
+/* Portal pages on phones: leave room for the bottom tab bar (PortalMobileNav). */
+@media (max-width: 767px) {
+  .portal-shell > :not(nav) {
+    padding-bottom: calc(6rem + env(safe-area-inset-bottom));
+  }
+}
+
+/* Our History: vertical line behind the timeline (left on phones, centre on desktop). */
+.timeline-line::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 1.5rem;
+  width: 2px;
+  background: linear-gradient(to bottom, transparent, rgba(115, 92, 0, 0.35) 8%, rgba(115, 92, 0, 0.35) 92%, transparent); /* secondary gold */
+  z-index: 0;
+}
+@media (min-width: 768px) {
+  .timeline-line::before {
+    left: 50%;
+    transform: translateX(-50%);
+  }
+}
+/* Portal content sits beside the fixed sidebar in a flex row. Without min-width: 0
+   a wide child (preview, table, image) makes the page wider than the screen. */
+.portal-shell > :not(nav) {
+  min-width: 0;
+}
+
+/* Page fade-in (components/PageTransition.jsx) */
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.page-enter {
+  animation: page-enter 0.25s ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .page-enter {
+    animation: none;
+  }
+  html {
+    scroll-behavior: auto;
+  }
 }

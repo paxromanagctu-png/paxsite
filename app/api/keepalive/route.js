@@ -1,10 +1,9 @@
-// app/api/keepalive/route.js
 import { prisma } from "@/lib/prisma";
+import { cronAuthorized } from "@/lib/cron";
 
-export async function GET(req) {
-  if (req.headers.get("authorization") !== `Bearer ${process.env.CRON_SECRET}`) {
-    return new Response("Unauthorized", { status: 401 });
-  }
+// Pings the database. The daily job does this too; kept for external uptime monitors.
+export async function GET(request) {
+  if (!cronAuthorized(request)) return new Response("Unauthorized", { status: 401 });
   await prisma.$queryRaw`SELECT 1`;
   return Response.json({ ok: true });
 }

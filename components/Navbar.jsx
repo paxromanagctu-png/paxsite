@@ -3,27 +3,29 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+// Wording comes from Content Management → Footer & Navbar (`content`).
+// `currentPath` overrides the URL for the active link (used by the admin preview).
 const links = [
-  { href: "/", label: "Home" },
-  { href: "/about", label: "About" },
-  { href: "/announcements", label: "Events" },
-  { href: "/library", label: "Library" },
-  { href: "/gallery", label: "Gallery" },
-  { href: "/portal/student", label: "Portal" },
-  
+  { href: "/", key: "home" },
+  { href: "/about", key: "about" },
+  { href: "/announcements", key: "events" },
+  { href: "/library", key: "library" },
+  { href: "/gallery", key: "gallery" },
+  { href: "/portal/student", key: "portal" },
 ];
 
 const mobileLinks = [
-  { href: "/", label: "Home", icon: "home" },
-  { href: "/about", label: "About", icon: "info" },
-  { href: "/library", label: "Library", icon: "book" },
-  { href: "/gallery", label: "Gallery", icon: "event" },
-  { href: "/portal/student", label: "Portal", icon: "account_circle" },
-  
+  { href: "/", key: "home", icon: "home" },
+  { href: "/about", key: "about", icon: "info" },
+  { href: "/library", key: "library", icon: "book" },
+  { href: "/gallery", key: "gallery", icon: "event" },
+  { href: "/portal/student", key: "portal", icon: "account_circle" },
 ];
 
-export default function Navbar() {
-  const pathname = usePathname();
+export default function Navbar({ content: c, currentPath }) {
+  const urlPath = usePathname();
+  const pathname = currentPath ?? urlPath;
+  const label = (key) => c[`footer-navbar.nav.${key}`];
 
   // "/" only matches exactly; other routes match their own path and any sub-path (e.g. /portal/student/payments)
   const isActive = (href) =>
@@ -38,7 +40,7 @@ export default function Navbar() {
             href="/"
             className="font-headline-sm text-headline-sm text-primary dark:text-primary-fixed italic shrink-0"
           >
-            Pax Romana GCTU
+            {c["footer-navbar.nav.brand"]}
           </Link>
           <div className="flex gap-stack-md font-label-md text-label-md uppercase tracking-wider">
             {links.map((link) => {
@@ -53,7 +55,7 @@ export default function Navbar() {
                       : "text-on-surface-variant dark:text-on-primary-fixed-variant hover:text-secondary transition-colors duration-200 active:scale-95"
                   }
                 >
-                  {link.label}
+                  {label(link.key)}
                 </Link>
               );
             })}
@@ -62,7 +64,7 @@ export default function Navbar() {
             href="/support-us"
             className="bg-primary text-on-primary font-label-md text-label-md uppercase tracking-wider px-6 py-3 rounded-full hover:bg-primary-container transition-colors active:scale-95 shrink-0"
           >
-            Support
+            {c["footer-navbar.nav.support"]}
           </Link>
         </div>
       </nav>
@@ -88,7 +90,7 @@ export default function Navbar() {
                 {link.icon}
               </span>
               <span className={active ? "text-[10px] font-semibold mt-1" : "text-[10px] font-medium mt-1"}>
-                {link.label}
+                {label(link.key)}
               </span>
             </Link>
           );

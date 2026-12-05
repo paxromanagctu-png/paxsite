@@ -1,401 +1,205 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/authOptions";
 import { prisma } from "@/lib/prisma";
+import { getPageContent } from "@/lib/content/getPageContent";
+import { ledgerFor, monthLabel } from "@/lib/dues";
+import { EndingNotice, EnrollmentNotice } from "@/components/MembershipNotices";
 
-export const metadata = {
-  title: "Student Dashboard",
-};
+export const metadata = { title: "Student Dashboard" };
+export const dynamic = "force-dynamic";
 
+const ghs = (n) => `GH₵ ${Number(n || 0).toLocaleString("en-GH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const fmt = (d) => new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+
+function Stat({ icon, label, value, sub, tone = "text-primary" }) {
+  return (
+    <div className="bg-surface-container-lowest rounded-xl p-stack-md border border-surface-variant soft-shadow">
+      <div className="flex items-center gap-2 text-on-surface-variant mb-2">
+        <span className="material-symbols-outlined text-[20px]">{icon}</span>
+        <span className="font-label-md text-label-md uppercase tracking-wider">{label}</span>
+      </div>
+      <p className={`font-headline-md text-headline-md ${tone}`}>{value}</p>
+      {sub && <p className="font-body-sm text-body-sm text-on-surface-variant mt-1">{sub}</p>}
+    </div>
+  );
+}
 
 export default async function Page() {
-
   const session = await getServerSession(authOptions);
+  if (!session?.user?.id) redirect("/login");
 
+  const [student, ledger, memberText, payments, announcements] = await Promise.all([
+    prisma.user.findUnique({ where: { id: session.user.id }, select: { id: true, name: true, enrolledAt: true, membershipEndsAt: true } }),
+    ledgerFor(session.user.id),
+    getPageContent("member-messages"),
+    prisma.payment.findMany({
+      where: { userId: session.user.id, status: "SUCCESS" },
+      orderBy: { createdAt: "desc" },
+      take: 5,
+      select: { id: true, amount: true, createdAt: true, paymentType: true, paystackReference: true },
+    }),
+    prisma.announcement.findMany({
+      where: { status: "PUBLISHED" },
+      orderBy: { createdAt: "desc" },
+      take: 3,
+      select: { id: true, title: true, body: true, createdAt: true, isUrgent: true, audience: true },
+    }),
+  ]);
+  if (!student) redirect("/login");
 
-  if (!session) {
-    return (
-      <div className="p-10">
-        Please login first.
+  const owes = ledger.balance > 0;
+  const owedTotal = Math.max(0, ledger.balance);
+  const daysLeft = student.membershipEndsAt ? (student.membershipEndsAt - Date.now()) / 86400000 : null;
+  const endingSoon = daysLeft !== null && daysLeft <= 122;
+  const endDate = student.membershipEndsAt?.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+  const verse = memberText["member-messages.portal.verse"]?.trim();
+
+  return (
+    <div className="flex-1 min-w-0 md:ml-64 bg-background min-h-screen px-container-padding-mobile md:px-container-padding-desktop">
+      <div className="max-w-[1100px] mx-auto py-stack-lg space-y-stack-md">
+        <header className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+          <div>
+            <h1 className="font-headline-lg-mobile md:font-headline-lg text-headline-lg-mobile md:text-headline-lg text-primary">
+              Welcome back, {student.name.split(" ")[0]}
+            </h1>
+            {verse && <p className="font-body-md text-body-md text-on-surface-variant italic mt-1">{verse}</p>}
+          </div>
+          <Link
+            href="/portal/student/payments"
+            className="inline-flex items-center gap-2 px-5 py-2.5 bg-primary text-on-primary rounded-full font-label-md text-label-md self-start md:self-auto"
+          >
+            <span className="material-symbols-outlined text-[20px]">payments</span> Pay dues
+          </Link>
+        </header>
+
+        {(endingSoon || !student.enrolledAt) && (
+          <div className="space-y-3">
+            {endingSoon && <EndingNotice content={memberText} date={endDate} amount={owedTotal} />}
+            {!student.enrolledAt && <EnrollmentNotice content={memberText} />}
+          </div>
+        )}
+
+        <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter">
+          <Stat
+            icon={owes ? "warning" : "task_alt"}
+            label={owes ? "You owe" : "Dues"}
+            value={owes ? ghs(ledger.balance) : ledger.paidThrough ? `Paid to ${monthLabel(ledger.paidThrough)}` : "All paid"}
+            sub={
+              owes
+                ? `About ${ledger.monthsBehind} month${ledger.monthsBehind === 1 ? "" : "s"}`
+                : ledger.balance < 0
+                  ? `${ghs(-ledger.balance)} paid ahead`
+                  : "Thank you!"
+            }
+            tone={owes ? "text-error" : "text-primary"}
+          />
+          <Stat
+            icon="calendar_month"
+            label="Monthly dues"
+            value={ledger.rate > 0 ? ghs(ledger.rate) : "Not set"}
+            sub={ledger.rate > 0 ? "per month" : "Check back soon"}
+          />
+          <Stat
+            icon="account_balance_wallet"
+            label="Paid so far"
+            value={ghs(ledger.paid)}
+            sub={`${ledger.monthsBilled} month${ledger.monthsBilled === 1 ? "" : "s"} of dues so far`}
+          />
+          <Stat
+            icon="school"
+            label="Membership"
+            value={endDate ? `Until ${fmt(student.membershipEndsAt)}` : "—"}
+            sub={endDate ? "Your login closes then" : "Add your enrollment date"}
+          />
+        </section>
+
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-gutter">
+          <section className="lg:col-span-2 bg-surface-container-lowest rounded-xl border border-surface-variant soft-shadow overflow-hidden">
+            <div className="p-stack-md pb-3 flex justify-between items-center">
+              <h2 className="font-headline-sm text-headline-sm text-primary">Latest announcements</h2>
+              <Link href="/portal/student/announcements" className="text-secondary font-label-md text-label-md hover:underline">
+                See all
+              </Link>
+            </div>
+            {announcements.length === 0 ? (
+              <p className="px-stack-md pb-stack-md text-on-surface-variant font-body-sm text-body-sm">No announcements yet.</p>
+            ) : (
+              <ul className="divide-y divide-surface-variant">
+                {announcements.map((a) => (
+                  <li key={a.id} className="px-stack-md py-3">
+                    <p className="font-body-md text-body-md text-on-surface font-semibold flex items-center gap-2 flex-wrap">
+                      {a.isUrgent && <span className="px-2 py-0.5 rounded-full bg-error/10 text-error text-[12px]">Urgent</span>}
+                      {a.audience === "STUDENTS" && <span className="px-2 py-0.5 rounded-full bg-secondary/10 text-secondary text-[12px]">Members</span>}
+                      {a.title}
+                    </p>
+                    <p className="font-body-sm text-body-sm text-on-surface-variant line-clamp-2 mt-0.5">{a.body}</p>
+                    <p className="font-body-sm text-body-sm text-on-surface-variant/80 mt-1">{fmt(a.createdAt)}</p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <section className="bg-surface-container-lowest rounded-xl border border-surface-variant soft-shadow overflow-hidden">
+            <h2 className="font-headline-sm text-headline-sm text-primary p-stack-md pb-3">Quick links</h2>
+            <ul className="divide-y divide-surface-variant">
+              {[
+                ["/portal/student/payments", "payments", "Pay dues"],
+                ["/portal/student/profile", "manage_accounts", "My profile & password"],
+                ["/portal/student/announcements", "campaign", "Announcements"],
+                ["/library", "menu_book", "Spiritual library"],
+              ].map(([href, icon, label]) => (
+                <li key={href}>
+                  <Link
+                    href={href}
+                    className="flex items-center gap-3 px-stack-md py-3 hover:bg-surface-container-low transition-colors font-body-md text-body-md"
+                  >
+                    <span className="w-9 h-9 rounded-full bg-secondary/10 text-secondary flex items-center justify-center shrink-0">
+                      <span className="material-symbols-outlined text-[20px]">{icon}</span>
+                    </span>
+                    <span className="flex-1 text-on-surface">{label}</span>
+                    <span className="material-symbols-outlined text-on-surface-variant text-[20px]">chevron_right</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <section className="lg:col-span-3 bg-surface-container-lowest rounded-xl border border-surface-variant soft-shadow overflow-hidden">
+            <div className="p-stack-md pb-3 flex justify-between items-center">
+              <h2 className="font-headline-sm text-headline-sm text-primary">Recent payments</h2>
+              <Link href="/portal/student/payments" className="text-secondary font-label-md text-label-md hover:underline">
+                Full history
+              </Link>
+            </div>
+            {payments.length === 0 ? (
+              <p className="px-stack-md pb-stack-md text-on-surface-variant font-body-sm text-body-sm">No payments yet.</p>
+            ) : (
+              <ul className="divide-y divide-surface-variant">
+                {payments.map((p) => (
+                  <li key={p.id} className="px-stack-md py-3 flex items-center justify-between gap-3 font-body-sm text-body-sm">
+                    <span>
+                      {fmt(p.createdAt)}
+                      <span className="text-on-surface-variant">
+                        {" · "}
+                        {p.paymentType === "DONATION" ? "Gift" : p.paystackReference.startsWith("MANUAL-") ? "Dues (cash / bank)" : "Dues (online)"}
+                      </span>
+                    </span>
+                    <span className="flex items-center gap-3">
+                      <span className="font-semibold text-primary whitespace-nowrap">{ghs(p.amount)}</span>
+                      <a href={`/api/receipts/${p.id}`} className="text-secondary hover:underline inline-flex items-center gap-1" aria-label={`Receipt for ${fmt(p.createdAt)}`}>
+                        <span className="material-symbols-outlined text-[18px]">receipt_long</span>
+                      </a>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
       </div>
-    );
-  }
-
-
-  const student = await prisma.user.findUnique({
-    where:{
-      id:session.user.id
-    },
-    include:{
-      duesRecords:{
-        orderBy:{
-          createdAt:"desc"
-        },
-        take:1
-      },
-      payments:{
-        orderBy:{
-          createdAt:"desc"
-        },
-        take:5
-      }
-    }
-  });
-
-
-
-  if(!student){
-    return (
-      <div className="p-10">
-        Student record not found.
-      </div>
-    );
-  }
-
-
-
-  const dues = student.duesRecords[0];
-
-
-  const amountOwed = Number(dues?.amountOwed ?? 0);
-
-  const amountPaid = Number(dues?.amountPaid ?? 0);
-
-  const balance = amountOwed - amountPaid;
-
-
-  const percentage =
-    amountOwed > 0
-    ? Math.round((amountPaid / amountOwed) * 100)
-    : 0;
-
-
-
-return (
-
-<div className="flex-1 md:ml-64 p-container-padding-mobile md:p-container-padding-desktop max-w-[1200px] mx-auto w-full">
-
-
-<header className="mb-stack-lg">
-
-<h2 className="font-headline-lg-mobile md:font-headline-lg text-headline-lg-mobile md:text-headline-lg text-primary mb-2">
-
-Welcome back, {student.name}
-
-</h2>
-
-
-<p className="font-body-md text-on-surface-variant italic">
-
-Cast all your anxiety on him because he cares for you. — 1 Peter 5:7
-
-</p>
-
-</header>
-
-
-
-
-<div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter">
-
-
-
-<section className="lg:col-span-8 bg-surface-container-lowest rounded-xl p-stack-md soft-shadow border border-surface-variant">
-
-
-<div className="flex justify-between items-center mb-stack-md">
-
-
-<h3 className="font-headline-sm text-primary flex items-center">
-
-<span className="material-symbols-outlined mr-2 text-secondary">
-account_balance_wallet
-</span>
-
-Academic Year Dues Overview
-
-</h3>
-
-
-<Link
-href="/portal/student/payments"
-className="bg-primary text-on-primary px-6 py-3 rounded-full"
->
-
-Pay Now
-
-</Link>
-
-
-</div>
-
-
-
-
-<p className="text-on-surface-variant mb-4">
-
-{dues?.term ?? "No active dues"}
-
-</p>
-
-
-
-<div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-
-
-<div className="bg-surface p-5 rounded-xl border">
-
-<span className="text-sm">
-Amount Owed
-</span>
-
-<h2 className="text-primary text-2xl font-bold">
-
-GH₵ {amountOwed.toFixed(2)}
-
-</h2>
-
-</div>
-
-
-
-
-<div className="bg-surface p-5 rounded-xl border">
-
-<span className="text-sm">
-Amount Paid
-</span>
-
-<h2 className="text-green-600 text-2xl font-bold">
-
-GH₵ {amountPaid.toFixed(2)}
-
-</h2>
-
-</div>
-
-
-
-
-
-<div className="bg-primary-container p-5 rounded-xl">
-
-
-<span className="text-sm">
-
-Outstanding Balance
-
-</span>
-
-
-<h2 className="text-secondary text-2xl font-bold">
-
-GH₵ {balance.toFixed(2)}
-
-</h2>
-
-
-</div>
-
-
-</div>
-
-
-
-
-
-<div className="mt-6 bg-surface-variant rounded-full h-3 overflow-hidden">
-
-
-<div
-className="bg-primary h-3 rounded-full"
-style={{
-width:`${percentage}%`
-}}
-/>
-
-
-</div>
-
-
-<div className="flex justify-between mt-2 text-sm">
-
-<span>
-{percentage}% Completed
-</span>
-
-
-<span>
-GH₵ {balance.toFixed(2)} Remaining
-</span>
-
-
-</div>
-
-
-
-</section>
-
-
-
-
-
-
-<section className="lg:col-span-4 bg-surface-container-lowest rounded-xl p-stack-md">
-
-
-<h3 className="font-headline-sm text-primary mb-4">
-
-Quick Actions
-
-</h3>
-
-
-<Link
-href="/portal/student/payments"
-className="block p-4 border rounded-lg"
->
-
-Pay Dues
-
-</Link>
-
-
-</section>
-
-
-
-
-
-
-
-
-<section className="lg:col-span-12 bg-surface-container-lowest rounded-xl border overflow-hidden">
-
-
-<div className="p-5 border-b">
-
-<h3 className="font-headline-sm text-primary">
-
-Recent Transactions
-
-</h3>
-
-</div>
-
-
-
-
-<table className="w-full">
-
-
-<thead>
-
-<tr className="bg-surface">
-
-<th className="p-4 text-left">
-Date
-</th>
-
-<th className="p-4 text-left">
-Amount
-</th>
-
-
-<th className="p-4 text-left">
-Status
-</th>
-
-
-</tr>
-
-</thead>
-
-
-
-
-<tbody>
-
-
-{
-student.payments.map(payment=>(
-
-<tr
-key={payment.id}
-className="border-t"
->
-
-
-<td className="p-4">
-
-{
-new Date(payment.createdAt)
-.toLocaleDateString()
-}
-
-</td>
-
-
-
-<td className="p-4">
-
-GH₵ {Number(payment.amount).toFixed(2)}
-
-</td>
-
-
-
-<td className="p-4">
-
-{payment.status}
-
-</td>
-
-
-
-</tr>
-
-))
-}
-
-
-
-{
-student.payments.length===0 &&
-
-<tr>
-
-<td
-colSpan="3"
-className="p-5 text-center"
->
-
-No transactions yet
-
-</td>
-
-</tr>
-
-}
-
-
-</tbody>
-
-
-
-</table>
-
-
-</section>
-
-
-
-
-</div>
-
-</div>
-
-
-);
-
+    </div>
+  );
 }

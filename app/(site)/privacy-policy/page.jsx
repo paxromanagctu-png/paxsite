@@ -1,0 +1,14 @@
+import PrivacyView from "@/components/content-views/PrivacyView";
+import { getPageContent } from "@/lib/content/getPageContent";
+
+export const revalidate = 60;
+
+export async function generateMetadata() {
+  const c = await getPageContent("privacy");
+  return { title: c["privacy.seo.title"], description: c["privacy.seo.description"] };
+}
+
+export default async function Page() {
+  const content = await getPageContent("privacy");
+  return <PrivacyView content={content} />;
+}

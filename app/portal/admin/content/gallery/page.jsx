@@ -8,7 +8,7 @@ export default function Page() {
       <header className="mb-stack-lg">
         <h2 className="text-headline-xl font-headline-xl text-primary mb-2">Manage Gallery</h2>
         <p className="text-body-lg font-body-lg text-on-surface-variant">
-          Upload and organize photos and videos from events, masses, and gatherings.
+          Photos and videos are grouped into albums. Open an album to rename it, add or remove photos, edit captions or choose its cover.
         </p>
       </header>
       <AdminGalleryManager />

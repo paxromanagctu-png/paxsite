@@ -1,15 +1,12 @@
-import Navbar from "@/components/Navbar";
-import Footer from "@/components/Footer";
+import SiteChrome from "@/components/SiteChrome";
 import PageTransition from "@/components/PageTransition";
+import { getPageContent } from "@/lib/content/getPageContent";
 
-export default function SiteLayout({ children }) {
+export default async function SiteLayout({ children }) {
+  const chrome = await getPageContent("footer-navbar");
   return (
-    <>
-      <Navbar />
-      <main className="pt-0 md:pt-20  md:pb-0">
-        <PageTransition>{children}</PageTransition>
-      </main>
-      <Footer />
-    </>
+    <SiteChrome content={chrome}>
+      <PageTransition>{children}</PageTransition>
+    </SiteChrome>
   );
 }

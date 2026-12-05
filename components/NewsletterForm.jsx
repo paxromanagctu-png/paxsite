@@ -2,7 +2,14 @@
 
 import { useState } from "react";
 
-export default function NewsletterForm() {
+const DEFAULT_LABELS = {
+  placeholder: "Your student email address",
+  button: "Subscribe",
+  success: "You're subscribed! Look out for Sunday's reflection.",
+};
+
+export default function NewsletterForm({ labels: labelsProp } = {}) {
+  const labels = { ...DEFAULT_LABELS, ...labelsProp };
   const [email, setEmail] = useState("");
   const [status, setStatus] = useState("idle"); // idle | loading | success | error
   const [message, setMessage] = useState("");
@@ -26,7 +33,7 @@ export default function NewsletterForm() {
       }
 
       setStatus("success");
-      setMessage("You're subscribed! Look out for Sunday's reflection.");
+      setMessage(labels.success);
       setEmail("");
     } catch (err) {
       setStatus("error");
@@ -43,7 +50,7 @@ export default function NewsletterForm() {
           </div>
           <input
             className="w-full pl-10 pr-4 py-3 bg-surface-container-lowest border-b-2 border-primary/20 focus:border-secondary focus:ring-0 rounded-t-lg font-body-sm text-body-sm text-on-surface placeholder:text-on-surface-variant/50 transition-colors"
-            placeholder="Your student email address"
+            placeholder={labels.placeholder}
             required
             type="email"
             value={email}
@@ -56,7 +63,7 @@ export default function NewsletterForm() {
           type="submit"
           disabled={status === "loading"}
         >
-          {status === "loading" ? "Subscribing..." : "Subscribe"}
+          {status === "loading" ? "Subscribing..." : labels.button}
         </button>
       </form>
 

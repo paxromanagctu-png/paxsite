@@ -1,20 +1,15 @@
-import { getGalleryMedia } from "@/lib/cloudinary";
-import GalleryHero from "@/components/GalleryHero";
-import GalleryAlbums from "@/components/GalleryAlbums";
+import GalleryView from "@/components/content-views/GalleryView";
+import { getPageContent } from "@/lib/content/getPageContent";
+import { getPageData } from "@/lib/content/pageData";
 
-export const metadata = { title: "Gallery", description:
-    "Browse photos and videos from Pax Romana GCTU events, masses, and fellowship gatherings — moments of faith and community life on campus." };
+export const revalidate = 60;
+
+export async function generateMetadata() {
+  const c = await getPageContent("gallery");
+  return { title: c["gallery.seo.title"], description: c["gallery.seo.description"] };
+}
 
 export default async function Page() {
-  const media = await getGalleryMedia();
-
-  return (
-    <>
-      <GalleryHero />
-
-      <div className="max-w-[1200px] mx-auto px-container-padding-mobile md:px-container-padding-desktop py-stack-lg">
-        <GalleryAlbums media={media} />
-      </div>
-    </>
-  );
+  const [content, data] = await Promise.all([getPageContent("gallery"), getPageData("gallery")]);
+  return <GalleryView content={content} data={data} />;
 }

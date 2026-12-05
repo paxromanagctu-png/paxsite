@@ -20,6 +20,8 @@ export async function GET() {
       studentId: true,
       program: true,
       level: true,
+      phone: true,
+      enrolledAt: true,
       createdAt: true,
     },
   });

@@ -2,7 +2,9 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/authOptions";
 import prisma from "@/lib/prisma";
-import { sendApprovalEmail, sendRejectionEmail } from "@/lib/email";
+import { sendSystemEmail } from "@/lib/email";
+import { logActivity } from "@/lib/activity";
+import { getSettings, membershipEnd, monthStart } from "@/lib/dues";
 
 export async function POST(request, { params }) {
   const session = await getServerSession(authOptions);
@@ -26,44 +28,29 @@ export async function POST(request, { params }) {
 
   if (action === "approve") {
     // Commit the DB change first — this is the part that actually matters.
-    await prisma.user.update({ where: { id }, data: { status: "APPROVED" } });
-
-    // Email is best-effort: don't let an SMTP hiccup undo/hide a real approval.
-    try {
-      await sendApprovalEmail(targetUser.email, targetUser.name);
-    } catch (err) {
-      console.error("Approval email failed to send:", err);
-      emailSent = false;
-    }
-
-    await prisma.auditLog.create({
+    // Membership end follows the current rule from the enrollment month given at registration.
+    const { membershipMonths } = await getSettings();
+    await prisma.user.update({
+      where: { id },
       data: {
-        actorId: session.user.id,
-        action: "APPROVED_USER",
-        target: `User: ${targetUser.email}`,
+        status: "APPROVED",
+        // Monthly dues start from the month they are approved.
+        duesFrom: targetUser.duesFrom || monthStart(new Date()),
+        ...(targetUser.enrolledAt ? { membershipEndsAt: membershipEnd(targetUser.enrolledAt, membershipMonths), reminderStage: 0 } : {}),
       },
     });
+
+    // Email is best-effort: don't let an SMTP hiccup undo/hide a real approval.
+    emailSent = await sendSystemEmail("approved", targetUser.email, { name: targetUser.name });
+    await logActivity("APPROVED_USER", `${targetUser.name} (${targetUser.email})`, session.user.id);
 
     return NextResponse.json({ success: true, emailSent });
   }
 
   if (action === "reject") {
-    try {
-      await sendRejectionEmail(targetUser.email, targetUser.name);
-    } catch (err) {
-      console.error("Rejection email failed to send:", err);
-      emailSent = false;
-    }
-
-    await prisma.user.delete({ where: { id } });
-
-    await prisma.auditLog.create({
-      data: {
-        actorId: session.user.id,
-        action: "REJECTED_USER",
-        target: `User: ${targetUser.email}`,
-      },
-    });
+    emailSent = await sendSystemEmail("rejected", targetUser.email, { name: targetUser.name });
+    await prisma.$transaction([prisma.verificationToken.deleteMany({ where: { userId: id } }), prisma.user.delete({ where: { id } })]);
+    await logActivity("REJECTED_USER", `${targetUser.name} (${targetUser.email})`, session.user.id);
 
     return NextResponse.json({ success: true, emailSent });
   }

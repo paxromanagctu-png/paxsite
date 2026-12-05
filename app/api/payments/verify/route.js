@@ -1,101 +1,44 @@
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/authOptions";
-import prisma from "@/lib/prisma";
-import { verifyPaystackTransaction, tierForAmount } from "@/lib/paystack";
+import { verifyPaystackTransaction } from "@/lib/paystack";
+import { recordPaystackPayment, PaymentError } from "@/lib/payments";
+import { logActivity } from "@/lib/activity";
 
+// Called by the browser right after Paystack's popup reports success. The payment is
+// confirmed directly with Paystack before anything is recorded. If this call never
+// arrives (closed tab, lost connection), the Paystack webhook records it instead.
 export async function POST(request) {
+  let reference = "";
   try {
-    const body = await request.json();
-    const { reference, type } = body; // type: "donation" | "dues"
-
-    if (!reference || !type) {
-      return NextResponse.json({ error: "Missing reference or type." }, { status: 400 });
+    const body = await request.json().catch(() => ({}));
+    reference = typeof body.reference === "string" ? body.reference.trim() : "";
+    const type = body.type;
+    if (!/^[\w.=-]{6,100}$/.test(reference) || !["dues", "donation"].includes(type)) {
+      return NextResponse.json({ error: "Missing or invalid payment details." }, { status: 400 });
     }
 
-    // Independently confirm with Paystack — this is the step that actually matters.
-    const verified = await verifyPaystackTransaction(reference);
-
-    if (verified.status !== "success") {
-      return NextResponse.json(
-        { error: "Payment was not successful.", paystackStatus: verified.status },
-        { status: 400 }
-      );
-    }
-
-    const amountGHS = verified.amount / 100; // Paystack returns pesewas
-
-    // Prevent double-recording if verify is somehow called twice for the same reference
-    const existing = await prisma.payment.findUnique({ where: { paystackReference: reference } });
-    if (existing) {
-      return NextResponse.json({ message: "Already recorded.", payment: existing });
-    }
-
-    if (type === "donation") {
-      const { name, email, isAnonymous } = body;
-
-      const payment = await prisma.payment.create({
-        data: {
-          amount: amountGHS,
-          paystackReference: reference,
-          paymentType: "DONATION",
-          donorName: isAnonymous ? null : name,
-          isAnonymous: Boolean(isAnonymous),
-          status: "SUCCESS",
-        },
-      });
-
-      await prisma.patron.create({
-        data: {
-          paymentId: payment.id,
-          displayName: isAnonymous ? "Anonymous" : name,
-          tier: tierForAmount(amountGHS),
-          showPublicly: !isAnonymous,
-        },
-      });
-
-      return NextResponse.json({ message: "Donation recorded.", payment });
-    }
-
+    let sessionUser = null;
     if (type === "dues") {
       const session = await getServerSession(authOptions);
-      if (!session?.user) {
-        return NextResponse.json({ error: "Not authenticated." }, { status: 401 });
-      }
-
-      const { duesRecordId } = body;
-      const duesRecord = await prisma.duesRecord.findUnique({ where: { id: duesRecordId } });
-
-      if (!duesRecord || duesRecord.userId !== session.user.id) {
-        return NextResponse.json({ error: "Dues record not found." }, { status: 404 });
-      }
-
-      const payment = await prisma.payment.create({
-        data: {
-          userId: session.user.id,
-          duesRecordId: duesRecord.id,
-          amount: amountGHS,
-          paystackReference: reference,
-          paymentType: "DUES",
-          status: "SUCCESS",
-        },
-      });
-
-      const newAmountPaid = Number(duesRecord.amountPaid) + amountGHS;
-      const newStatus =
-        newAmountPaid >= Number(duesRecord.amountOwed) ? "PAID" : "PARTIAL";
-
-      await prisma.duesRecord.update({
-        where: { id: duesRecord.id },
-        data: { amountPaid: newAmountPaid, status: newStatus },
-      });
-
-      return NextResponse.json({ message: "Dues payment recorded.", payment });
+      if (!session?.user) return NextResponse.json({ error: "Please sign in again." }, { status: 401 });
+      sessionUser = session.user;
     }
 
-    return NextResponse.json({ error: "Invalid payment type." }, { status: 400 });
+    const tx = await verifyPaystackTransaction(reference);
+    const result = await recordPaystackPayment(tx, { type, extra: body.extra, name: body.name, isAnonymous: body.isAnonymous }, sessionUser);
+    return NextResponse.json({
+      message: result.already ? "Already recorded." : "Payment recorded.",
+      dues: result.dues,
+      gift: result.gift,
+      ledger: result.ledger,
+    });
   } catch (err) {
+    if (err instanceof PaymentError) {
+      if (err.status === 403) logActivity("PAYMENT_FAILED", `Payment ${reference} was claimed by a different account`);
+      return NextResponse.json({ error: err.message }, { status: err.status });
+    }
     console.error("Payment verification failed:", err);
-    return NextResponse.json({ error: "Verification failed." }, { status: 500 });
+    return NextResponse.json({ error: "We couldn't confirm the payment yet. If you were charged, it will appear shortly." }, { status: 502 });
   }
 }

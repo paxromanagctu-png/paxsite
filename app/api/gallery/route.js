@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
-import { getGalleryMedia } from "@/lib/cloudinary";
+import { getPublicGallery } from "@/lib/gallery";
 
+// Public: { photos, albums, categories } for the gallery.
 export async function GET() {
-  const media = await getGalleryMedia();
-  return NextResponse.json(media);
+  return NextResponse.json(await getPublicGallery());
 }

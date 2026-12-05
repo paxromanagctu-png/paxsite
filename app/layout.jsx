@@ -1,6 +1,12 @@
 import "./globals.css";
 import AuthProvider from "@/components/AuthProvider";
 import OrganizationSchema from "@/components/OrganizationSchema";
+import { Inter, Playfair_Display } from "next/font/google";
+import { ICON_FONT_URL } from "@/lib/iconFont";
+
+// Served from this site (no extra request to Google), only the weights we use.
+const inter = Inter({ subsets: ["latin"], weight: ["400", "600"], variable: "--font-inter", display: "swap" });
+const playfair = Playfair_Display({ subsets: ["latin"], weight: ["600", "700"], style: ["normal", "italic"], variable: "--font-playfair", display: "swap" });
 
 // Dynamically gets domain (Works on Vercel, localhost, or custom domain like paxromanagctu.org)
 const baseUrl = process.env.NEXT_PUBLIC_SITE_URL
@@ -61,7 +67,13 @@ export const viewport = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en" className="scroll-smooth">
+    <html lang="en" className={`scroll-smooth ${inter.variable} ${playfair.variable}`}>
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        {/* Only the icons the site uses (see scripts/icons.mjs) */}
+        <link rel="stylesheet" href={ICON_FONT_URL} />
+      </head>
       <body className="bg-background text-on-background font-body-md antialiased">
         <OrganizationSchema baseUrl={baseUrl} />
         <AuthProvider>{children}</AuthProvider>

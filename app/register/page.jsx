@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import MonthPicker from "@/components/MonthPicker";
 
 export default function Page() {
-  const [form, setForm] = useState({ name: "", email: "", password: "", studentId: "" });
+  const [form, setForm] = useState({ name: "", email: "", password: "", studentId: "", phone: "", enrolledAt: "" });
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -32,7 +33,7 @@ export default function Page() {
     }
 
     setMessage(data.message);
-    setForm({ name: "", email: "", password: "", studentId: "" });
+    setForm({ name: "", email: "", password: "", studentId: "", phone: "", enrolledAt: "" });
   };
 
   return (
@@ -110,6 +111,39 @@ export default function Page() {
                   onChange={handleChange}
                 />
               </div>
+            </div>
+
+            <div className="flex flex-col gap-base">
+              <label className="font-label-md text-label-md text-primary uppercase" htmlFor="enrolledAt">When did you start at GCTU?</label>
+              <MonthPicker
+                id="enrolledAt"
+                name="enrolledAt"
+                required
+                value={form.enrolledAt}
+                onChange={(v) => setForm((f) => ({ ...f, enrolledAt: v }))}
+                inputClassName="w-full bg-transparent border border-outline-variant rounded-lg py-[12px] pl-3 font-body-md text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-all placeholder:text-outline/70"
+              />
+              <p className="text-[12px] text-on-surface-variant text-left">Your portal access lasts through your studies.</p>
+            </div>
+
+            <div className="flex flex-col gap-base">
+              <label className="font-label-md text-label-md text-primary uppercase" htmlFor="phone">Phone number</label>
+              <div className="relative flex items-center">
+                <span className="material-symbols-outlined absolute left-3 text-outline">call</span>
+                <input
+                  className="w-full bg-transparent border border-outline-variant rounded-lg pl-10 pr-3 py-[12px] font-body-md text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-all placeholder:text-outline/70"
+                  id="phone"
+                  name="phone"
+                  type="tel"
+                  inputMode="tel"
+                  autoComplete="tel"
+                  placeholder="e.g. 024 000 0000"
+                  required
+                  value={form.phone}
+                  onChange={handleChange}
+                />
+              </div>
+              <p className="text-[12px] text-on-surface-variant text-left">For SMS updates from the society.</p>
             </div>
 
             <div className="flex flex-col gap-base">

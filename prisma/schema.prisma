@@ -9,44 +9,71 @@ datasource db {
 }
 
 model User {
-  id            String         @id @default(cuid())
-  name          String
-  email         String         @unique
-  passwordHash  String
-  role          Role           @default(STUDENT)
-  studentId     String?        @unique
-  status        UserStatus     @default(PENDING)
-  program       String?
-  level         String?
-  phone         String?
-  address       String?
-  createdAt     DateTime       @default(now())
-  announcements Announcement[] @relation("AnnouncementAuthor")
-  auditLogs     AuditLog[]
-  duesRecords   DuesRecord[]
-  payments      Payment[]
+  id                 String              @id @default(cuid())
+  name               String
+  email              String              @unique
+  passwordHash       String
+  role               Role                @default(STUDENT)
+  studentId          String?             @unique
+  status             UserStatus          @default(PENDING)
+  emailVerified      Boolean             @default(false)
+  program            String?
+  level              String?
+  phone              String?
+  address            String?
+  // Membership: logins close automatically at membershipEndsAt (enrolledAt + the
+  // membership length in Dues settings, adjustable per student by an admin).
+  enrolledAt         DateTime?
+  membershipEndsAt   DateTime?
+  reminderStage      Int                 @default(0) // dues reminders already sent before closing
+  membershipEndedAt  DateTime?
+  duesFrom           DateTime? // first month they owe dues (set on approval; empty = from the first rate)
+  passwordChangedAt  DateTime? // sessions issued before this are signed out
+  // Two-step sign-in (admins): an authenticator-app secret, encrypted (lib/twoFactor.js).
+  twoFactorSecret    String?
+  twoFactorPending   String? // during setup, until the first code is confirmed
+  twoFactorEnabledAt DateTime?
+  twoFactorLastStep  Int? // last code used, so a code can't be replayed
+  twoFactorRecovery  String[]            @default([]) // SHA-256 hashes of unused recovery codes
+  createdAt          DateTime            @default(now())
+  announcements      Announcement[]      @relation("AnnouncementAuthor")
+  auditLogs          AuditLog[]
+  payments           Payment[]
+  verificationTokens VerificationToken[]
+  messageLogs        MessageLog[]
+  adminInvites       AdminInvite[]
+  financeEntries     FinanceEntry[]      @relation("FinanceRecordedBy")
 
   @@map("users")
 }
 
-model DuesRecord {
-  id         String     @id @default(cuid())
-  userId     String
-  term       String
-  amountOwed Decimal    @db.Decimal(10, 2)
-  amountPaid Decimal    @default(0) @db.Decimal(10, 2)
-  status     DuesStatus @default(UNPAID)
-  createdAt  DateTime   @default(now())
-  user       User       @relation(fields: [userId], references: [id])
-  payments   Payment[]
+model VerificationToken {
+  id        String   @id @default(cuid())
+  userId    String
+  code      String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id])
 
-  @@map("dues_records")
+  @@map("verification_tokens")
+}
+
+// Monthly dues. Each rate applies from `startsOn` (first day of a month) until the
+// next rate starts. A member owes the rate for every month from their dues start
+// until their membership ends; their balance is that minus all their DUES payments,
+// so paying more than owed simply pays months ahead.
+model DuesRate {
+  id        String   @id @default(cuid())
+  amount    Decimal  @db.Decimal(10, 2)
+  startsOn  DateTime @unique
+  createdAt DateTime @default(now())
+
+  @@map("dues_rates")
 }
 
 model Payment {
   id                String        @id @default(cuid())
   userId            String?
-  duesRecordId      String?
   amount            Decimal       @db.Decimal(10, 2)
   paystackReference String        @unique
   paymentType       PaymentType
@@ -55,22 +82,42 @@ model Payment {
   status            PaymentStatus @default(PENDING)
   createdAt         DateTime      @default(now())
   patron            Patron?
-  duesRecord        DuesRecord?   @relation(fields: [duesRecordId], references: [id])
   user              User?         @relation(fields: [userId], references: [id])
 
   @@map("payments")
 }
 
 model Announcement {
-  id        String   @id @default(cuid())
-  title     String
-  body      String
-  audience  Audience @default(PUBLIC)
-  createdBy String
-  createdAt DateTime @default(now())
-  author    User     @relation("AnnouncementAuthor", fields: [createdBy], references: [id])
+  id          String               @id @default(cuid())
+  title       String
+  body        String
+  smsBody     String?
+  audience    Audience             @default(PUBLIC)
+  category    AnnouncementCategory @default(GENERAL)
+  status      AnnouncementStatus   @default(DRAFT)
+  isUrgent    Boolean              @default(false)
+  createdBy   String
+  createdAt   DateTime             @default(now())
+  author      User                 @relation("AnnouncementAuthor", fields: [createdBy], references: [id])
+  messageLogs MessageLog[]
 
   @@map("announcements")
+}
+
+model MessageLog {
+  id             String         @id @default(cuid())
+  announcementId String
+  channel        MessageChannel
+  recipientCount Int
+  successCount   Int
+  failedCount    Int            @default(0)
+  status         MessageStatus
+  sentById       String
+  sentAt         DateTime       @default(now())
+  announcement   Announcement   @relation(fields: [announcementId], references: [id])
+  sentBy         User           @relation(fields: [sentById], references: [id])
+
+  @@map("message_logs")
 }
 
 model Executive {
@@ -110,13 +157,23 @@ model Patron {
 
 model AuditLog {
   id        String   @id @default(cuid())
-  actorId   String
+  actorId   String? // empty for automatic entries (payments webhook, daily membership job)
   action    String
   target    String
   timestamp DateTime @default(now())
-  actor     User     @relation(fields: [actorId], references: [id])
+  actor     User?    @relation(fields: [actorId], references: [id])
 
+  @@index([timestamp])
+  @@index([action, timestamp])
   @@map("audit_logs")
+}
+
+model NewsletterSubscriber {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  createdAt DateTime @default(now())
+
+  @@map("newsletter_subscribers")
 }
 
 enum Role {
@@ -128,12 +185,7 @@ enum UserStatus {
   PENDING
   APPROVED
   REJECTED
-}
-
-enum DuesStatus {
-  UNPAID
-  PARTIAL
-  PAID
+  ALUMNI // membership ended; can no longer log in
 }
 
 enum PaymentType {
@@ -147,9 +199,35 @@ enum PaymentStatus {
   FAILED
 }
 
+// PUBLIC = public page + students + subscribers; PUBLIC_ONLY = public page +
+// subscribers (not students); STUDENTS = members only (not on the public page).
 enum Audience {
   PUBLIC
+  PUBLIC_ONLY
   STUDENTS
+}
+
+enum AnnouncementCategory {
+  EVENT
+  RETREAT
+  MEETING
+  GENERAL
+}
+
+enum AnnouncementStatus {
+  DRAFT
+  PUBLISHED
+}
+
+enum MessageChannel {
+  EMAIL
+  SMS
+}
+
+enum MessageStatus {
+  SENT
+  PARTIAL
+  FAILED
 }
 
 enum HistoryStatus {
@@ -163,10 +241,158 @@ enum PatronTier {
   GOLD
 }
 
-model NewsletterSubscriber {
+/// Admin-edited page text. Only overrides are stored; the original wording
+/// lives in lib/content/definitions as each field's default.
+model SiteContent {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+  updatedBy String?
+
+  @@map("site_content")
+}
+
+/// A photo or video in the public gallery. The file lives on Cloudinary;
+/// albums and captions live here so one photo can be in many albums.
+model GalleryPhoto {
+  id           String              @id @default(cuid())
+  publicId     String              @unique
+  url          String
+  resourceType String              @default("image")
+  caption      String              @default("")
+  width        Int?
+  height       Int?
+  createdAt    DateTime            @default(now())
+  albums       GalleryAlbumPhoto[]
+  coverOf      GalleryAlbum[]      @relation("AlbumCover")
+
+  @@map("gallery_photos")
+}
+
+model GalleryAlbum {
+  id           String              @id @default(cuid())
+  name         String
+  description  String              @default("")
+  categoryId   String?
+  category     GalleryCategory?    @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  coverPhotoId String?
+  coverPhoto   GalleryPhoto?       @relation("AlbumCover", fields: [coverPhotoId], references: [id], onDelete: SetNull)
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+  photos       GalleryAlbumPhoto[]
+
+  @@map("gallery_albums")
+}
+
+model GalleryAlbumPhoto {
+  albumId  String
+  photoId  String
+  position Int          @default(0)
+  addedAt  DateTime     @default(now())
+  album    GalleryAlbum @relation(fields: [albumId], references: [id], onDelete: Cascade)
+  photo    GalleryPhoto @relation(fields: [photoId], references: [id], onDelete: Cascade)
+
+  @@id([albumId, photoId])
+  @@map("gallery_album_photos")
+}
+
+model GalleryCategory {
+  id        String         @id @default(cuid())
+  name      String         @unique
+  createdAt DateTime       @default(now())
+  albums    GalleryAlbum[]
+
+  @@map("gallery_categories")
+}
+
+// Messages sent from the public Contact page. Read in the admin Messages inbox.
+model ContactMessage {
   id        String   @id @default(cuid())
-  email     String   @unique
+  name      String
+  email     String
+  subject   String?
+  message   String   @db.Text
+  read      Boolean  @default(false)
   createdAt DateTime @default(now())
 
-  @@map("newsletter_subscribers")
+  @@index([read, createdAt])
+  @@map("contact_messages")
+}
+
+// Important people shown on the public site (Content Management → People):
+// patrons, past executives (by term) and other key people. Current
+// executives stay in Executive. Not related to donor records (Patron).
+enum PersonGroup {
+  PATRON
+  PAST_EXECUTIVE
+  KEY_PERSON
+}
+
+model SocietyPerson {
+  id           String      @id @default(cuid())
+  group        PersonGroup
+  name         String
+  role         String
+  term         String?
+  bio          String?
+  photoUrl     String?
+  displayOrder Int         @default(0)
+  createdAt    DateTime    @default(now())
+
+  @@index([group, displayOrder])
+  @@map("society_people")
+}
+
+// Counters for rate limits (sign-in attempts, form submissions). One row per
+// key such as "signin:email@x" or "contact:1.2.3.4"; reset when `resetAt` passes.
+model RateLimit {
+  key     String   @id
+  count   Int      @default(0)
+  resetAt DateTime
+
+  @@index([resetAt])
+  @@map("rate_limits")
+}
+
+// An invitation for someone to become an admin. Only a SHA-256 hash of the
+// link's token is stored. Accepting it creates the account (or promotes an
+// existing one) and sets acceptedAt.
+model AdminInvite {
+  id          String    @id @default(cuid())
+  email       String
+  name        String
+  codeHash    String    @unique
+  invitedById String?
+  invitedBy   User?     @relation(fields: [invitedById], references: [id], onDelete: SetNull)
+  expiresAt   DateTime
+  acceptedAt  DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([email])
+  @@map("admin_invites")
+}
+
+// Money recorded by hand on the Finance page: offerings and other income received
+// in cash, and spending. Dues and donations come from Payment. Entries are never
+// deleted: a mistake is voided (with a reason) so the books stay auditable.
+model FinanceEntry {
+  id           String      @id @default(cuid())
+  kind         FinanceKind
+  category     String
+  amount       Decimal     @db.Decimal(10, 2)
+  date         DateTime    @db.Date
+  description  String
+  recordedById String?
+  recordedBy   User?       @relation("FinanceRecordedBy", fields: [recordedById], references: [id], onDelete: SetNull)
+  voidedAt     DateTime?
+  voidReason   String?
+  createdAt    DateTime    @default(now())
+
+  @@index([date])
+  @@map("finance_entries")
+}
+
+enum FinanceKind {
+  INCOME
+  EXPENSE
 }
