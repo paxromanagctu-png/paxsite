@@ -92,7 +92,7 @@ Sign in at `/login` with an admin account; you land on `/portal/admin`.
 |---|---|
 | **Dashboard** | Live figures (members, dues this month, outstanding, gifts) and a **Needs your attention** list: registrations, unread messages, stories to review, memberships ending soon, and more |
 | **Member Approvals** | Approve or reject registrations (searchable) |
-| **Announcements** | Write announcements. Choose who sees them (everyone, public only, or students only), save drafts, publish, and send by **email and SMS** |
+| **Announcements** | Write announcements. Choose who sees them (everyone, public only, or students only), save drafts, publish, and send by **email and SMS**. Pick an **email design** for each one (Classic, Spotlight, Official letter, Simple note) with a live preview. The **Newsletter subscribers** tab lists everyone who signed up for email updates (form in every public page's footer and on the Spiritual Library page): search, add someone from a sign-up sheet, remove, CSV. Subscribers receive announcements whose audience is *Public + Students* or *Public only* |
 | **Content Management** | Edit every page's text and photos, executives, past executives, society people, history stories, gallery albums, patrons, and **every automatic email** (Content → Emails), each with a preview |
 | **Messages** | Messages sent through the Contact page |
 | **Dues Management** | Set the monthly amount (a change applies only from a chosen month, so past dues never change), record cash or bank payments, adjust a member's membership dates, see who owes what. **PDF and CSV reports** |
@@ -296,6 +296,7 @@ To make new text editable, add a field to the definition and use `c["<key>"]` in
 
 **Emails** (`lib/email.js`, `lib/emailTemplates.js`).
 - **System emails:** every automatic email is `sendSystemEmail(kind, to, vars)`, using the text from Content → Emails. It never throws, so a mail problem doesn't break the action that sent it.
+- **Email designs:** `EMAIL_DESIGNS` and `announcementEmail()` in `lib/emailTemplates.js`; the choice is stored on `Announcement.emailDesign`. To add a design, add an entry to `EMAIL_DESIGNS`, a renderer to `DESIGNS`, and a thumbnail to `DesignThumb` in the Announcements admin page. Automatic emails (Content → Emails) use the Classic look.
 - **Bulk email:** announcements use `sendBulkEmail`. Subscribers who aren't members get a signed unsubscribe link (`lib/unsubscribe.js`).
 
 **The daily job** (`/api/cron/daily`, 07:00 UTC): it closes memberships that have ended, sends dues reminders and goodbyes (`lib/membership.js`), warns if the SMS balance is low, and clears old rate-limit counters. Its database use also keeps Supabase's free tier awake.
@@ -338,6 +339,10 @@ What's in place, and the reasoning, so nobody removes it by accident:
 - **Uploads** (`lib/uploadCheck.js`):
   - Each file's real type is checked from its contents.
   - Only photos (and videos in the gallery) are accepted; SVG and HTML are refused.
+  - Photos of any size can be chosen: the browser shrinks them to at most 2,400 px and about 1–2 MB before uploading (`lib/shrinkImage.js`), which also removes hidden photo details such as GPS location. The hosting accepts at most 4.5 MB per upload, so this is what makes large photos work.
+  - iPhone HEIC photos are converted to JPEG in every browser. Safari reads them directly; elsewhere a HEIC decoder (`heic-to`, LGPL-3.0, about 3 MB) downloads the first time one is chosen. It uses the `heic-to/csp` build, which runs under the site's security policy (no `eval`, worker from `blob:`).
+  - Videos can't be shrunk in the browser, so they must be under 4 MB.
+  - Anything still over 4 MB, or an upload that's cut short, gets a clear "too large" message (`readUploadForm`).
 - **Headers** (`next.config.mjs`):
   - A content security policy (which sites pages may load from: the site itself, Paystack, Cloudinary and Google Fonts).
   - HSTS, nosniff, frame protection and a strict referrer policy.

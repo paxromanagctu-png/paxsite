@@ -1,12 +1,15 @@
 "use client";
 
 // Shows a member email exactly as sent (in a sandboxed frame) plus its SMS.
+import { useEffect, useState } from "react";
 import { memberMessage } from "@/lib/emailTemplates";
 
 export const SAMPLE_VARS = { name: "Ama", amount: "50", date: "1 Sep 2027" };
 
 export default function MessagePreview({ kind, content, id }) {
-  const origin = typeof window !== "undefined" ? window.location.origin : "";
+  // Read after the first render so the server and browser HTML match.
+  const [origin, setOrigin] = useState("");
+  useEffect(() => setOrigin(window.location.origin), []);
   const { email, sms } = memberMessage(kind, content, { ...SAMPLE_VARS, link: `${origin}/portal/student/payments` }, origin);
   const segments = Math.max(1, Math.ceil(sms.length / 160));
   return (

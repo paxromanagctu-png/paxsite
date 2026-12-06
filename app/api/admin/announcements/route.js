@@ -22,8 +22,8 @@ export async function GET() {
   });
 
   // Wording around announcement emails, for the compose screen's email preview.
-  const emailText = await getPageContent("announcements");
-  return NextResponse.json({ announcements, emailText });
+  const [emailText, subscriberCount] = await Promise.all([getPageContent("announcements"), prisma.newsletterSubscriber.count()]);
+  return NextResponse.json({ announcements, emailText, subscriberCount });
 }
 
 export async function POST(request) {

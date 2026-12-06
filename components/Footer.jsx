@@ -1,4 +1,5 @@
 import Link from "next/link";
+import NewsletterForm from "@/components/NewsletterForm";
 
 // Wording comes from Content Management → Footer & Navbar (`content`).
 const linkClass = "font-body-sm text-body-sm text-on-primary/80 dark:text-on-surface-variant hover:text-secondary-fixed-dim transition-colors";
@@ -8,6 +9,25 @@ export default function Footer({ content: c }) {
   const email = c["footer-navbar.footer.email"];
   return (
     <footer className="w-full bg-primary dark:bg-surface-container-highest border-t border-secondary/20 pb-20 md:pb-0">
+      <div id="newsletter-signup" className="border-b border-on-primary/10">
+        <div className="max-w-[1200px] mx-auto px-container-padding-mobile md:px-container-padding-desktop py-stack-md grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
+          <div>
+            <h2 className="font-headline-sm text-headline-sm text-secondary-container">{c["footer-navbar.newsletter.heading"]}</h2>
+            <p className="font-body-sm text-body-sm text-on-primary/80 dark:text-on-surface-variant mt-1 max-w-md whitespace-pre-line">
+              {c["footer-navbar.newsletter.body"]}
+            </p>
+          </div>
+          <NewsletterForm
+            onDark
+            className="w-full md:max-w-md md:ml-auto"
+            labels={{
+              placeholder: c["footer-navbar.newsletter.placeholder"],
+              button: c["footer-navbar.newsletter.button"],
+              success: c["footer-navbar.newsletter.success"],
+            }}
+          />
+        </div>
+      </div>
       <div className="grid grid-cols-1 md:grid-cols-3 gap-stack-lg px-container-padding-mobile md:px-container-padding-desktop py-stack-lg max-w-[1200px] mx-auto">
         <div className="flex flex-col gap-4">
           <div className="font-headline-md text-headline-md text-secondary-container">{c["footer-navbar.footer.name"]}</div>

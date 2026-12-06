@@ -109,11 +109,12 @@ export default function DonateForm({ amounts = [50, 100, 200], labels: labelsPro
       </div>
 
       <div>
-        <label className="block font-label-md text-label-md text-on-surface mb-2 uppercase">
+        <label htmlFor="donate-amount" className="block font-label-md text-label-md text-on-surface mb-2 uppercase">
           {labels.customAmount}
         </label>
         <input
           className="w-full bg-surface-container-low border border-outline-variant rounded-lg px-4 py-3 font-body-md text-body-md text-on-surface focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all"
+          id="donate-amount"
           placeholder={labels.customPlaceholder}
           type="number"
           min="1"
@@ -124,12 +125,13 @@ export default function DonateForm({ amounts = [50, 100, 200], labels: labelsPro
 
       <div className="space-y-4">
         <div>
-          <label className="block font-label-md text-label-md text-on-surface mb-2 uppercase">
+          <label htmlFor="donate-name" className="block font-label-md text-label-md text-on-surface mb-2 uppercase">
             {labels.name}
           </label>
           <input
             className="w-full bg-surface-container-low border border-outline-variant rounded-lg px-4 py-3 font-body-md text-body-md text-on-surface focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all"
-            placeholder="John Doe"
+            id="donate-name"
+          placeholder="John Doe"
             type="text"
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -138,12 +140,13 @@ export default function DonateForm({ amounts = [50, 100, 200], labels: labelsPro
           />
         </div>
         <div>
-          <label className="block font-label-md text-label-md text-on-surface mb-2 uppercase">
+          <label htmlFor="donate-email" className="block font-label-md text-label-md text-on-surface mb-2 uppercase">
             {labels.email}
           </label>
           <input
             className="w-full bg-surface-container-low border border-outline-variant rounded-lg px-4 py-3 font-body-md text-body-md text-on-surface focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all"
-            placeholder="john@example.com"
+            id="donate-email"
+          placeholder="john@example.com"
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}

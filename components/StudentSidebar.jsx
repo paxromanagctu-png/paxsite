@@ -25,9 +25,9 @@ export default function StudentSidebar() {
     <PortalMobileNav links={links} primaryCount={4} isActive={isActive} />
     <nav className="bg-surface-container-low dark:bg-primary-container text-primary dark:text-primary-fixed font-body-md text-body-md h-screen w-64 fixed left-0 top-0 border-r border-outline-variant dark:border-primary shadow-md hidden md:flex flex-col p-base space-y-stack-sm z-40">
       <div className="px-4 py-6 mb-4">
-        <h1 className="font-headline-sm text-headline-sm text-primary dark:text-primary-fixed italic mb-2">
+        <p className="font-headline-sm text-headline-sm text-primary dark:text-primary-fixed italic mb-2">
           Student Portal
-        </h1>
+        </p>
         <p className="text-on-surface-variant font-body-sm text-body-sm">Pax Romana GCTU</p>
       </div>
 

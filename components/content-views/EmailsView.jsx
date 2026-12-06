@@ -2,6 +2,7 @@
 
 // Preview of every automatic email (Content Management → Emails), exactly as sent.
 // Sections have id={`email-${kind}`}, matching each group's anchor in lib/content/definitions/emails.js.
+import { useEffect, useState } from "react";
 import { EMAIL_KINDS } from "@/lib/content/definitions/emails";
 import { systemEmail, duesStanding } from "@/lib/emailTemplates";
 
@@ -40,7 +41,9 @@ function EmailCard({ kind, content, origin }) {
 }
 
 export default function EmailsView({ content: c }) {
-  const origin = typeof window !== "undefined" ? window.location.origin : "";
+  // Read after the first render so the server and browser HTML match.
+  const [origin, setOrigin] = useState("");
+  useEffect(() => setOrigin(window.location.origin), []);
   return (
     <div className="py-8 px-4 max-w-[720px] mx-auto space-y-10">
       <p className="text-body-sm text-on-surface-variant">Examples for a member called {SAMPLE.name}. Placeholders are filled in for each person.</p>

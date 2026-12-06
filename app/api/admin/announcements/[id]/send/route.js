@@ -62,6 +62,9 @@ export async function POST(request, { params }) {
           body: announcement.body,
           text,
           siteUrl: siteUrl(),
+          design: announcement.emailDesign,
+          category: announcement.category,
+          isUrgent: announcement.isUrgent,
           unsubscribe: subscriberIds[to] ? { url: unsubscribeUrl(subscriberIds[to]), label: emailsContent["emails.common.unsubscribe"] } : undefined,
         });
       const result = await sendBulkEmail(recipients, message);

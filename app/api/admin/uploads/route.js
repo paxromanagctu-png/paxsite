@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { checkUpload } from "@/lib/uploadCheck";
+import { checkUpload, readUploadForm, TOO_LARGE } from "@/lib/uploadCheck";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/authOptions";
 import cloudinary from "@/lib/cloudinary";
@@ -14,7 +14,8 @@ export async function POST(request) {
   }
 
   try {
-    const formData = await request.formData();
+    const formData = await readUploadForm(request);
+    if (!formData) return NextResponse.json({ error: TOO_LARGE }, { status: 413 });
     const file = formData.get("file");
     // Folder names are limited to simple words so nothing can be written elsewhere in Cloudinary.
     const folder = String(formData.get("folder") || "misc").toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 30) || "misc";

@@ -3,6 +3,7 @@
 // Preview of the announcement email (Content Management → Announcements → Email screen).
 // Renders the exact HTML that is sent, using the latest announcement as the sample.
 // Section ids must match the `anchor` of each group in lib/content/definitions/announcements.js.
+import { useEffect, useState } from "react";
 import { announcementEmail } from "@/lib/emailTemplates";
 
 const SAMPLE = {
@@ -12,11 +13,17 @@ const SAMPLE = {
 
 export default function AnnouncementsEmailView({ content, data = {} }) {
   const sample = data.announcements?.[0] || SAMPLE;
+  // Read after the first render so the server and browser HTML match.
+  const [origin, setOrigin] = useState("");
+  useEffect(() => setOrigin(window.location.origin), []);
   const { subject, html } = announcementEmail({
     title: sample.title,
     body: sample.body,
     text: content,
-    siteUrl: typeof window !== "undefined" ? window.location.origin : "",
+    design: sample.emailDesign,
+    category: sample.category,
+    isUrgent: sample.isUrgent,
+    siteUrl: origin,
   });
 
   return (

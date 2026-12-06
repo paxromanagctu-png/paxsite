@@ -237,7 +237,7 @@ export default function Page() {
         <div className="p-4 flex flex-col sm:flex-row gap-3 border-b border-surface-variant">
           <div className="relative flex-1">
             <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant">search</span>
-            <input className={`${input} pl-10`} placeholder="Search by name, student ID or email" value={query} onChange={(e) => setQuery(e.target.value)} />
+            <input type="search" aria-label="Search members by name, student ID or email" className={`${input} pl-10`} placeholder="Search by name, student ID or email" value={query} onChange={(e) => setQuery(e.target.value)} />
           </div>
           <select className={`${input} sm:w-48`} value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Show">
             <option value="ALL">All members</option>

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { checkUpload } from "@/lib/uploadCheck";
+import { checkUpload, readUploadForm, TOO_LARGE } from "@/lib/uploadCheck";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/authOptions";
 import cloudinary from "@/lib/cloudinary";
@@ -53,7 +53,8 @@ export async function POST(request) {
   if (!session) return NextResponse.json({ error: "Not authorized." }, { status: 403 });
 
   try {
-    const formData = await request.formData();
+    const formData = await readUploadForm(request);
+    if (!formData) return NextResponse.json({ error: TOO_LARGE }, { status: 413 });
     const file = formData.get("file");
     const checked = await checkUpload(file, { allow: ["image"] });
     if (checked.error) return NextResponse.json({ error: checked.error }, { status: checked.status || 400 });

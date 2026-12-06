@@ -3,12 +3,12 @@
 import { useState } from "react";
 
 const DEFAULT_LABELS = {
-  placeholder: "Your student email address",
+  placeholder: "Your email address",
   button: "Subscribe",
-  success: "You're subscribed! Look out for Sunday's reflection.",
+  success: "You're subscribed! Check your inbox for a welcome email.",
 };
 
-export default function NewsletterForm({ labels: labelsProp } = {}) {
+export default function NewsletterForm({ labels: labelsProp, onDark = false, className = "max-w-md mx-auto" } = {}) {
   const labels = { ...DEFAULT_LABELS, ...labelsProp };
   const [email, setEmail] = useState("");
   const [status, setStatus] = useState("idle"); // idle | loading | success | error
@@ -42,7 +42,7 @@ export default function NewsletterForm({ labels: labelsProp } = {}) {
   }
 
   return (
-    <div className="max-w-md mx-auto relative z-10">
+    <div className={`${className} relative z-10`}>
       <form className="flex flex-col sm:flex-row gap-4" onSubmit={handleSubmit}>
         <div className="relative flex-grow">
           <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-primary/50">
@@ -51,6 +51,8 @@ export default function NewsletterForm({ labels: labelsProp } = {}) {
           <input
             className="w-full pl-10 pr-4 py-3 bg-surface-container-lowest border-b-2 border-primary/20 focus:border-secondary focus:ring-0 rounded-t-lg font-body-sm text-body-sm text-on-surface placeholder:text-on-surface-variant/50 transition-colors"
             placeholder={labels.placeholder}
+            aria-label={labels.placeholder}
+            autoComplete="email"
             required
             type="email"
             value={email}
@@ -69,8 +71,11 @@ export default function NewsletterForm({ labels: labelsProp } = {}) {
 
       {message && (
         <p
+          role={status === "success" ? "status" : "alert"}
           className={`mt-3 font-body-sm text-body-sm ${
-            status === "success" ? "text-on-primary-container" : "text-error"
+            status === "success"
+              ? onDark ? "text-secondary-fixed-dim" : "text-on-primary-container"
+              : onDark ? "text-error-container" : "text-error"
           }`}
         >
           {message}

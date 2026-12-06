@@ -96,6 +96,8 @@ model Announcement {
   category    AnnouncementCategory @default(GENERAL)
   status      AnnouncementStatus   @default(DRAFT)
   isUrgent    Boolean              @default(false)
+  // Look of the email: classic | spotlight | letter | minimal (lib/emailTemplates.js EMAIL_DESIGNS)
+  emailDesign String               @default("classic")
   createdBy   String
   createdAt   DateTime             @default(now())
   author      User                 @relation("AnnouncementAuthor", fields: [createdBy], references: [id])

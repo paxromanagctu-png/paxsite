@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { checkUpload } from "@/lib/uploadCheck";
+import { checkUpload, readUploadForm, TOO_LARGE } from "@/lib/uploadCheck";
 import cloudinary from "@/lib/cloudinary";
 import { prisma } from "@/lib/prisma";
 import { GALLERY_FOLDER, toPhotoDTO } from "@/lib/gallery";
@@ -12,7 +12,8 @@ export async function POST(request) {
   if (error) return error;
 
   try {
-    const formData = await request.formData();
+    const formData = await readUploadForm(request);
+    if (!formData) return NextResponse.json({ error: TOO_LARGE }, { status: 413 });
     const file = formData.get("file");
     const caption = String(formData.get("caption") || "").trim().slice(0, 200);
     const albumId = formData.get("albumId") || null;

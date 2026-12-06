@@ -2,8 +2,11 @@
 
 // Upload photos/videos to the gallery, optionally straight into an album.
 import { useRef, useState } from "react";
+import { shrinkImage, UPLOAD_LIMIT } from "@/lib/shrinkImage";
 
-const MAX_BYTES = 4 * 1024 * 1024; // hosting limit per request
+// Photos of any size are shrunk on this device before upload (lib/shrinkImage.js).
+// Videos can't be shrunk in the browser, so they must already be under the limit.
+const isVideo = (f) => f.type.startsWith("video/");
 
 export default function GalleryUploader({ albumId, albumName, onDone, onCancel }) {
   const [files, setFiles] = useState([]);
@@ -12,8 +15,8 @@ export default function GalleryUploader({ albumId, albumName, onDone, onCancel }
   const [error, setError] = useState("");
   const inputRef = useRef(null);
 
-  const tooBig = files.filter((f) => f.size > MAX_BYTES);
-  const ok = files.filter((f) => f.size <= MAX_BYTES);
+  const tooBig = files.filter((f) => isVideo(f) && f.size > UPLOAD_LIMIT);
+  const ok = files.filter((f) => !tooBig.includes(f));
 
   async function upload(e) {
     e.preventDefault();
@@ -21,13 +24,20 @@ export default function GalleryUploader({ albumId, albumName, onDone, onCancel }
     setError("");
     setProgress({ done: 0, total: ok.length });
     const failed = [];
-    for (const file of ok) {
+    for (const original of ok) {
+      const file = await shrinkImage(original);
+      if (file.size > UPLOAD_LIMIT) {
+        // a damaged photo, or one in a format no browser can read, so it couldn't be shrunk
+        failed.push(`${original.name} (too large and couldn't be shrunk; try saving it as a JPEG)`);
+        setProgress((p) => ({ ...p, done: p.done + 1 }));
+        continue;
+      }
       const form = new FormData();
       form.append("file", file);
       form.append("caption", caption);
       if (albumId) form.append("albumId", albumId);
       const res = await fetch("/api/gallery/upload", { method: "POST", body: form }).catch(() => null);
-      if (!res?.ok) failed.push(file.name);
+      if (!res?.ok) failed.push(original.name);
       setProgress((p) => ({ ...p, done: p.done + 1 }));
     }
     setProgress(null);
@@ -45,7 +55,7 @@ export default function GalleryUploader({ albumId, albumName, onDone, onCancel }
       </p>
       <div className="flex flex-col md:flex-row gap-3 md:items-end">
         <label className="block flex-1">
-          <span className="block text-[12px] text-on-surface-variant mb-1">Files (photos or videos, up to 4 MB each)</span>
+          <span className="block text-[12px] text-on-surface-variant mb-1">Photos (any size) or videos (up to 4 MB)</span>
           <input
             ref={inputRef}
             type="file"
@@ -83,7 +93,7 @@ export default function GalleryUploader({ albumId, albumName, onDone, onCancel }
       </div>
       {tooBig.length > 0 && (
         <p className="text-body-sm text-error">
-          Over 4 MB, will be skipped: {tooBig.map((f) => f.name).join(", ")}. Shrink them first (sending through WhatsApp does this).
+          Videos over 4 MB will be skipped: {tooBig.map((f) => f.name).join(", ")}. Shorten or compress them first (sending through WhatsApp does this).
         </p>
       )}
       {error && <p className="text-body-sm text-error">{error}</p>}

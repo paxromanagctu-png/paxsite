@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useId } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import SecurityTip from "@/components/SecurityTip";
@@ -220,9 +220,10 @@ export default function Page() {
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 <div>
-                  <label className="block font-label-md text-label-md text-primary mb-2">Full Name</label>
+                  <label htmlFor="p-fullname" className="block font-label-md text-label-md text-primary mb-2">Full Name</label>
                   <input
                     className="w-full bg-surface border border-outline-variant rounded-lg px-4 py-3 font-body-md text-on-background focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all disabled:bg-surface-container-low disabled:text-on-surface-variant"
+                    id="p-fullname"
                     value={draft.fullName}
                     onChange={(e) => updateDraft("fullName", e.target.value)}
                     disabled={!editingInfo}
@@ -231,12 +232,13 @@ export default function Page() {
                 </div>
 
                 <div>
-                  <label className="flex items-center gap-1 font-label-md text-label-md text-primary mb-2">
+                  <label htmlFor="p-studentid" className="flex items-center gap-1 font-label-md text-label-md text-primary mb-2">
                     Student ID
                     <span className="material-symbols-outlined text-[14px] text-on-surface-variant">lock</span>
                   </label>
                   <input
                     className="w-full bg-surface-container-low border border-outline-variant rounded-lg px-4 py-3 font-body-md text-on-surface-variant outline-none cursor-not-allowed"
+                    id="p-studentid"
                     value={profile.studentId}
                     disabled
                     type="text"
@@ -244,9 +246,10 @@ export default function Page() {
                 </div>
 
                 <div>
-                  <label className="block font-label-md text-label-md text-primary mb-2">Program</label>
+                  <label htmlFor="p-program" className="block font-label-md text-label-md text-primary mb-2">Program</label>
                   <input
                     className="w-full bg-surface border border-outline-variant rounded-lg px-4 py-3 font-body-md text-on-background focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all disabled:bg-surface-container-low disabled:text-on-surface-variant"
+                    id="p-program"
                     value={draft.program}
                     onChange={(e) => updateDraft("program", e.target.value)}
                     disabled={!editingInfo}
@@ -255,9 +258,10 @@ export default function Page() {
                 </div>
 
                 <div>
-                  <label className="block font-label-md text-label-md text-primary mb-2">Level / Year</label>
+                  <label htmlFor="p-level" className="block font-label-md text-label-md text-primary mb-2">Level / Year</label>
                   <input
                     className="w-full bg-surface border border-outline-variant rounded-lg px-4 py-3 font-body-md text-on-background focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all disabled:bg-surface-container-low disabled:text-on-surface-variant"
+                    id="p-level"
                     value={draft.level}
                     onChange={(e) => updateDraft("level", e.target.value)}
                     disabled={!editingInfo}
@@ -318,9 +322,10 @@ export default function Page() {
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 <div>
-                  <label className="block font-label-md text-label-md text-primary mb-2">Email Address</label>
+                  <label htmlFor="p-email" className="block font-label-md text-label-md text-primary mb-2">Email Address</label>
                   <input
                     className="w-full bg-surface border border-outline-variant rounded-lg px-4 py-3 font-body-md text-on-background focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all disabled:bg-surface-container-low disabled:text-on-surface-variant"
+                    id="p-email"
                     value={draft.email}
                     onChange={(e) => updateDraft("email", e.target.value)}
                     disabled={!editingContact}
@@ -329,11 +334,12 @@ export default function Page() {
                 </div>
 
                 <div>
-                  <label className="block font-label-md text-label-md text-primary mb-2">Phone Number</label>
+                  <label htmlFor="p-phone" className="block font-label-md text-label-md text-primary mb-2">Phone Number</label>
                   <div>
                     <input
                       className="w-full bg-surface border border-outline-variant rounded-lg px-4 py-3 font-body-md text-on-background focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all disabled:bg-surface-container-low disabled:text-on-surface-variant"
-                      value={draft.phone}
+                      id="p-phone"
+                    value={draft.phone}
                       onChange={(e) => updateDraft("phone", e.target.value)}
                       disabled={!editingContact}
                       type="tel"
@@ -343,9 +349,10 @@ export default function Page() {
                 </div>
 
                 <div className="md:col-span-2">
-                  <label className="block font-label-md text-label-md text-primary mb-2">Home Address</label>
+                  <label htmlFor="p-address" className="block font-label-md text-label-md text-primary mb-2">Home Address</label>
                   <input
                     className="w-full bg-surface border border-outline-variant rounded-lg px-4 py-3 font-body-md text-on-background focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all disabled:bg-surface-container-low disabled:text-on-surface-variant"
+                    id="p-address"
                     value={draft.address}
                     onChange={(e) => updateDraft("address", e.target.value)}
                     disabled={!editingContact}
@@ -505,12 +512,14 @@ export default function Page() {
 }
 
 function PasswordField({ label, value, onChange, show, onToggle }) {
+  const id = useId();
   return (
     <div>
-      <label className="block font-label-md text-label-md text-primary mb-2">{label}</label>
+      <label htmlFor={id} className="block font-label-md text-label-md text-primary mb-2">{label}</label>
       <div className="relative">
         <input
           className="w-full bg-surface border border-outline-variant rounded-lg px-4 py-3 pr-12 font-body-md text-on-background focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all"
+          id={id}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           type={show ? "text" : "password"}

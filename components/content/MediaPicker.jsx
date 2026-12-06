@@ -3,6 +3,7 @@
 // Modal media library: browse Cloudinary images as small cards and pick one or several.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { thumbnailUrl, deliveryUrl } from "@/lib/content/images";
+import { shrinkImage, UPLOAD_LIMIT } from "@/lib/shrinkImage";
 
 // Compare images by their path after /upload/, ignoring transformations.
 const idOf = (url) => (url.split("/image/upload/")[1] || url).replace(/^([a-z]_[^/]+\/)+/i, "");
@@ -72,8 +73,11 @@ export default function MediaPicker({ open, multiple = false, max = 1, selected 
     setUploading(true);
     setError("");
     try {
+      // Large photos are shrunk on this device first (lib/shrinkImage.js).
+      const small = await shrinkImage(file);
+      if (small.size > UPLOAD_LIMIT) throw new Error("This photo is too large and couldn't be shrunk here. Try saving it as a JPEG, then upload it again.");
       const form = new FormData();
-      form.append("file", file);
+      form.append("file", small);
       const res = await fetch("/api/admin/media", { method: "POST", body: form });
       const body = await res.json();
       if (!res.ok) throw new Error(body.error || "Upload failed.");
