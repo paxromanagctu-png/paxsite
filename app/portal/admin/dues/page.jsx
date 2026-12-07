@@ -8,7 +8,9 @@ const fmtDate = (d) => (d ? new Date(d).toLocaleDateString("en-GB", { day: "nume
 const fmtMonth = (d) => new Date(d).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
 const input =
   "w-full bg-surface-container-lowest border border-outline-variant rounded-lg px-3 py-2 font-body-md text-body-md focus:border-primary focus:ring-2 focus:ring-primary/30";
-const ym = (d) => d.toISOString().slice(0, 7);
+const ym = (d) => new Date(d).toISOString().slice(0, 7);
+const span = (r) => (r.endsOn ? `${fmtMonth(r.startsOn)} – ${fmtMonth(r.endsOn)}` : `from ${fmtMonth(r.startsOn)}`);
+const started = (r) => new Date(r.startsOn) <= new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1));
 
 function monthsLabel(m) {
   const y = Math.floor(m / 12);
@@ -65,7 +67,7 @@ export default function Page() {
   const [loadError, setLoadError] = useState("");
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("ALL");
-  const [modal, setModal] = useState(null); // { type: "rate" | "payment" | "membership" | "rules", row? }
+  const [modal, setModal] = useState(null); // { type: "rate" | "payment" | "membership" | "rules", row?, period? }
   const [notice, setNotice] = useState("");
 
   const load = useCallback(async () => {
@@ -106,10 +108,10 @@ export default function Page() {
   }
 
   async function cancelRate(rate) {
-    if (!confirm(`Cancel the change to ${ghs(rate.amount)} from ${fmtMonth(rate.startsOn)}?`)) return;
+    if (!confirm(`Remove ${rate.name || "this period"} (${span(rate)})? Nobody has been charged for it yet.`)) return;
     try {
       await send(`/api/admin/dues/rates/${rate.id}`, "DELETE");
-      done("Planned change cancelled.");
+      done("Period removed.");
     } catch (err) {
       setNotice(err.message);
     }
@@ -123,7 +125,8 @@ export default function Page() {
     );
   }
 
-  const { stats, settings, current, upcoming, rates } = data;
+  const { stats, settings, current, upcoming, past = [], rates } = data;
+  const next = upcoming[0] || null;
 
   return (
     <div className="flex-1 ml-0 md:ml-64 h-screen overflow-y-auto bg-background p-container-padding-mobile md:p-container-padding-desktop">
@@ -131,8 +134,8 @@ export default function Page() {
         <div>
           <h2 className="font-headline-lg-mobile md:font-headline-lg text-headline-lg-mobile md:text-headline-lg text-primary">Dues</h2>
           <p className="font-body-md text-body-md text-on-surface-variant mt-1 max-w-2xl">
-            Dues are monthly. Each member owes the monthly amount from the month they joined until their membership ends. They can pay any amount; extra counts
-            towards the coming months.
+            Dues are set for each semester (or academic year): an amount paid every month from the month school starts to the month you vacate. Holidays
+            between periods are free. Members owe from the month they joined. They can pay any amount; extra counts towards the coming months.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -157,7 +160,7 @@ export default function Page() {
             onClick={() => setModal({ type: "rate" })}
             className="inline-flex items-center gap-2 px-5 py-2.5 bg-primary text-on-primary rounded-full font-label-md text-label-md"
           >
-            <span className="material-symbols-outlined text-[20px]">payments</span> {rates.length ? "Change monthly dues" : "Set monthly dues"}
+            <span className="material-symbols-outlined text-[20px]">add</span> Add dues period
           </button>
         </div>
       </header>
@@ -174,31 +177,57 @@ export default function Page() {
           {rates.length === 0 ? (
             <div className="text-center py-6">
               <span className="material-symbols-outlined text-4xl text-outline mb-2 block">payments</span>
-              <p className="text-on-surface-variant mb-4">No dues set yet. Set the monthly amount and members start owing it from the month you choose.</p>
+              <p className="text-on-surface-variant mb-4">
+                No dues set yet. Add the current semester: its name, the monthly amount, and the months from school starting to vacating.
+              </p>
               <button
                 type="button"
                 onClick={() => setModal({ type: "rate" })}
                 className="px-5 py-2.5 bg-primary text-on-primary rounded-full font-label-md text-label-md"
               >
-                Set monthly dues
+                Add dues period
               </button>
             </div>
           ) : (
             <>
-              <p className="font-label-md text-label-md uppercase tracking-wider text-on-surface-variant">Monthly dues</p>
+              <p className="font-label-md text-label-md uppercase tracking-wider text-on-surface-variant">{current ? current.name || "Current period" : "Holiday"}</p>
               <p className="font-headline-md text-headline-md text-primary">
-                {current ? ghs(current.amount) : "Not started"}
-                <span className="font-body-md text-body-md text-on-surface-variant">{current ? ` per month since ${fmtMonth(current.startsOn)}` : ""}</span>
+                {current ? ghs(current.amount) : "No dues this month"}
+                <span className="font-body-md text-body-md text-on-surface-variant">{current ? ` a month · ${span(current)}` : next ? ` · next period starts ${fmtMonth(next.startsOn)}` : ""}</span>
               </p>
-              {upcoming.map((r) => (
-                <p key={r.id} className="font-body-sm text-body-sm text-on-surface mt-2 flex items-center gap-2">
-                  <span className="material-symbols-outlined text-[18px] text-secondary">schedule</span>
-                  Changes to <strong>{ghs(r.amount)}</strong> from {fmtMonth(r.startsOn)}
-                  <button type="button" onClick={() => cancelRate(r)} className="text-error hover:underline ml-1">
-                    Cancel
-                  </button>
-                </p>
-              ))}
+              {current && (
+                <button type="button" onClick={() => setModal({ type: "rate", period: current })} className="font-label-md text-label-md text-secondary hover:underline mt-1">
+                  Change name or last month
+                </button>
+              )}
+              {upcoming.length > 0 && (
+                <ul className="mt-3 space-y-1.5">
+                  {upcoming.map((r) => (
+                    <li key={r.id} className="font-body-sm text-body-sm text-on-surface flex flex-wrap items-center gap-x-2">
+                      <span className="material-symbols-outlined text-[18px] text-secondary">schedule</span>
+                      <strong>{r.name || "Next period"}</strong>: {ghs(r.amount)} a month, {span(r)}
+                      <button type="button" onClick={() => setModal({ type: "rate", period: r })} className="text-secondary hover:underline">
+                        Edit
+                      </button>
+                      <button type="button" onClick={() => cancelRate(r)} className="text-error hover:underline">
+                        Remove
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {past.length > 0 && (
+                <details className="mt-3 font-body-sm text-body-sm text-on-surface-variant">
+                  <summary className="cursor-pointer">Earlier periods ({past.length})</summary>
+                  <ul className="mt-1 space-y-1 pl-5 list-disc">
+                    {past.map((r) => (
+                      <li key={r.id}>
+                        {r.name || "Period"}: {ghs(r.amount)} a month, {span(r)}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-5">
                 {[
                   ["Members", stats.members],
@@ -305,7 +334,7 @@ export default function Page() {
         )}
       </section>
 
-      {modal?.type === "rate" && <RateModal hasRates={rates.length > 0} current={current} onClose={() => setModal(null)} onDone={done} />}
+      {modal?.type === "rate" && <PeriodModal period={modal.period} last={rates[rates.length - 1]} onClose={() => setModal(null)} onDone={done} />}
       {modal?.type === "payment" && <PaymentModal row={modal.row} onClose={() => setModal(null)} onDone={done} />}
       {modal?.type === "membership" && <MembershipModal row={modal.row} settings={settings} onClose={() => setModal(null)} onDone={done} />}
       {modal?.type === "rules" && <RulesModal settings={settings} onClose={() => setModal(null)} onDone={done} />}
@@ -313,17 +342,25 @@ export default function Page() {
   );
 }
 
-function RateModal({ hasRates, current, onClose, onDone }) {
+// Add a dues period, or change one. Once a period has started only its name and last
+// month can change, so months already charged keep their amount.
+function PeriodModal({ period, last, onClose, onDone }) {
   const now = new Date();
-  const nextMonth = ym(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)));
   const thisMonth = ym(now);
-  const [amount, setAmount] = useState(current ? String(current.amount) : "");
-  const [startsOn, setStartsOn] = useState(hasRates ? nextMonth : thisMonth);
+  const after = (d, n) => ym(new Date(Date.UTC(new Date(d).getUTCFullYear(), new Date(d).getUTCMonth() + n, 1)));
+  // A new period starts after the last one ends (or this month); a semester is usually 4 months.
+  const suggestStart = last?.endsOn && after(last.endsOn, 1) > thisMonth ? after(last.endsOn, 1) : thisMonth;
+  const locked = period ? started(period) : false;
+  const [name, setName] = useState(period?.name || "");
+  const [amount, setAmount] = useState(period ? String(period.amount) : last ? String(last.amount) : "");
+  const [startsOn, setStartsOn] = useState(period ? ym(period.startsOn) : suggestStart);
+  const [endsOn, setEndsOn] = useState(period?.endsOn ? ym(period.endsOn) : period ? "" : after(`${suggestStart}-01T00:00:00Z`, 3));
   const [errors, setErrors] = useState({});
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const months = startsOn && endsOn && endsOn >= startsOn ? (Number(endsOn.slice(0, 4)) - Number(startsOn.slice(0, 4))) * 12 + Number(endsOn.slice(5)) - Number(startsOn.slice(5)) + 1 : 0;
   return (
-    <Modal title={hasRates ? "Change monthly dues" : "Set monthly dues"} onClose={onClose}>
+    <Modal title={period ? `Change ${period.name || "period"}` : "Add dues period"} onClose={onClose}>
       <form
         noValidate
         className="space-y-4"
@@ -333,8 +370,9 @@ function RateModal({ hasRates, current, onClose, onDone }) {
           setError("");
           setErrors({});
           try {
-            await send("/api/admin/dues/rates", "POST", { amount, startsOn });
-            onDone(`Monthly dues set to ${ghs(amount)} from ${fmtMonth(`${startsOn}-01T00:00:00Z`)}.`);
+            const body = locked ? { name, endsOn } : { name, amount, startsOn, endsOn };
+            await send(period ? `/api/admin/dues/rates/${period.id}` : "/api/admin/dues/rates", period ? "PATCH" : "POST", body);
+            onDone(period ? `${name} updated.` : `${name} added: ${ghs(amount)} a month, ${months} month${months === 1 ? "" : "s"}.`);
           } catch (err) {
             setErrors(err.fields || {});
             setError(err.message);
@@ -342,43 +380,63 @@ function RateModal({ hasRates, current, onClose, onDone }) {
           }
         }}
       >
+        <div>
+          <label className="block font-label-md text-label-md mb-1" htmlFor="period-name">
+            Name
+          </label>
+          <input
+            id="period-name"
+            className={input}
+            placeholder="e.g. First semester 2026/27"
+            maxLength={60}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            autoFocus
+          />
+          {errors.name && <p className="text-error text-body-sm mt-1">{errors.name}</p>}
+        </div>
+        <div>
+          <label className="block font-label-md text-label-md mb-1" htmlFor="rate-amount">
+            Dues per month (GHS)
+          </label>
+          <input
+            id="rate-amount"
+            type="number"
+            min="1"
+            step="0.01"
+            inputMode="decimal"
+            className={`${input} disabled:opacity-60`}
+            value={amount}
+            disabled={locked}
+            onChange={(e) => setAmount(e.target.value)}
+          />
+          {errors.amount && <p className="text-error text-body-sm mt-1">{errors.amount}</p>}
+        </div>
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="block font-label-md text-label-md mb-1" htmlFor="rate-amount">
-              Per month (GHS)
+            <label className="block font-label-md text-label-md mb-1" htmlFor="rate-start">
+              First month
             </label>
-            <input
-              id="rate-amount"
-              type="number"
-              min="1"
-              step="0.01"
-              inputMode="decimal"
-              className={input}
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              autoFocus
-            />
-            {errors.amount && <p className="text-error text-body-sm mt-1">{errors.amount}</p>}
+            {locked ? (
+              <p className={`${input} opacity-60`}>{fmtMonth(period.startsOn)}</p>
+            ) : (
+              <MonthPicker id="rate-start" max="2099-12" inputClassName={`${input} w-full`} value={startsOn} onChange={setStartsOn} />
+            )}
+            {errors.startsOn && <p className="text-error text-body-sm mt-1">{errors.startsOn}</p>}
           </div>
           <div>
-            <label className="block font-label-md text-label-md mb-1" htmlFor="rate-start">
-              Starting from
+            <label className="block font-label-md text-label-md mb-1" htmlFor="rate-end">
+              Last month (vacation)
             </label>
-            <MonthPicker
-              id="rate-start"
-              min={hasRates ? thisMonth : undefined}
-              max="2099-12"
-              inputClassName={`${input} w-full`}
-              value={startsOn}
-              onChange={setStartsOn}
-            />
-            {errors.startsOn && <p className="text-error text-body-sm mt-1">{errors.startsOn}</p>}
+            <MonthPicker id="rate-end" min={startsOn || undefined} max="2099-12" inputClassName={`${input} w-full`} value={endsOn} onChange={setEndsOn} />
+            {errors.endsOn && <p className="text-error text-body-sm mt-1">{errors.endsOn}</p>}
           </div>
         </div>
         <p className="text-body-sm text-on-surface-variant">
-          {hasRates
-            ? "Months before this keep the amount they had, so nobody's past dues change."
-            : "Members owe this every month from this month (or from the month they joined, if later). It can start in the past, e.g. the beginning of the academic year."}
+          {months > 0 && Number(amount) > 0 ? `${months} month${months === 1 ? "" : "s"} × ${ghs(amount)} = ${ghs(months * Number(amount))} for the period. ` : ""}
+          {locked
+            ? "This period has started, so its amount and first month are fixed. You can still move the last month if the vacation date changes."
+            : "Members owe this every month of the period (from the month they joined, if later). Months between periods are not charged."}
         </p>
         {error && (
           <p className="text-error text-body-sm" role="alert">

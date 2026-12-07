@@ -8,7 +8,7 @@ async function duesPdf(who) {
   const { rows, stats, current, settings } = await duesOverview();
   const pdf = await createReport({
     title: "Dues report",
-    subtitle: `Every member's dues as of ${pdfDate(new Date())}. Monthly dues: ${current ? money(current.amount) : "not set"}.`,
+    subtitle: `Every member's dues as of ${pdfDate(new Date())}. Dues this month: ${current ? `${money(current.amount)} (${current.name || "current period"})` : "none (holiday or not set)"}.`,
     generatedBy: who,
   });
   pdf.stats([

@@ -2,10 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
+import { withFee } from "@/lib/fees";
 
 const ghs = (n) => `GH₵ ${Number(n || 0).toFixed(2)}`;
 
-// Monthly dues. Students can pay any amount: what they owe, one or more months,
+// Dues are a monthly amount for each semester. Students can pay any amount: what they owe, one or more months,
 // or more. Anything beyond what they owe either pays the coming months ahead or,
 // if they choose, is a gift to the society.
 export default function DuesPaymentForm() {
@@ -37,6 +38,8 @@ export default function DuesPaymentForm() {
 
   const owing = Math.max(0, dues?.balance || 0);
   const extra = Math.round((Number(payAmount) - owing) * 100) / 100;
+  // Paystack's fee is added on top, so the society receives the full amount.
+  const { total, fee } = withFee(payAmount, dues?.feeRate);
 
   async function handlePay(event) {
     event.preventDefault();
@@ -61,10 +64,11 @@ export default function DuesPaymentForm() {
     popup.newTransaction({
       key: process.env.NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY,
       email: session.user.email,
-      amount: Math.round(amount * 100), // GHS -> pesewas
+      amount: Math.round(withFee(amount, dues.feeRate).total * 100), // GHS -> pesewas, with the fee
       currency: "GHS",
       // Lets the Paystack webhook record the payment if this page is closed before it confirms.
-      metadata: { type: "dues", extra: extra > 0 ? extraAs : "ahead" },
+      // base: what counts towards dues (the amount before the fee).
+      metadata: { type: "dues", extra: extra > 0 ? extraAs : "ahead", base: Math.round(amount * 100) },
       onSuccess: (transaction) => {
         fetch("/api/payments/verify", {
           method: "POST",
@@ -91,7 +95,7 @@ export default function DuesPaymentForm() {
   if (loading) return <p className="font-body-sm text-body-sm text-on-surface-variant">Loading dues status...</p>;
 
   if (!dues?.duesSet) {
-    return <p className="font-body-sm text-body-sm text-on-surface-variant">Monthly dues haven't been set yet — check back soon or contact an exco member.</p>;
+    return <p className="font-body-sm text-body-sm text-on-surface-variant">Dues haven't been set yet — check back soon or contact an exco member.</p>;
   }
 
   const owes = dues.balance > 0;
@@ -106,7 +110,7 @@ export default function DuesPaymentForm() {
     <div className="space-y-4">
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-center">
         <div className="bg-surface p-4 rounded-xl border border-outline-variant/30">
-          <p className="font-label-md text-label-md text-on-surface-variant uppercase mb-1">Monthly dues</p>
+          <p className="font-label-md text-label-md text-on-surface-variant uppercase mb-1">{dues.inSession ? "Dues per month" : "Next semester"}</p>
           <p className="font-headline-sm text-headline-sm text-primary">{ghs(dues.rate)}</p>
         </div>
         <div className="bg-surface p-4 rounded-xl border border-outline-variant/30">
@@ -125,7 +129,11 @@ export default function DuesPaymentForm() {
           : dues.paidThroughLabel
             ? `You're paid up to ${dues.paidThroughLabel}. Thank you!`
             : "You're all paid up. Thank you!"}
-        {dues.nextChange && ` Monthly dues will be ${ghs(dues.nextChange.amount)} from ${dues.nextChange.from}.`}
+        {dues.current
+          ? ` ${dues.current.name || "This semester"}: ${ghs(dues.current.amount)} a month${dues.current.to ? ` until ${dues.current.to}` : ""}.`
+          : dues.next
+            ? ` No dues during the holiday. ${dues.next.name || "The next semester"}: ${ghs(dues.next.amount)} a month from ${dues.next.from}.`
+            : ""}
       </p>
 
       <form onSubmit={handlePay} className="space-y-3">
@@ -159,7 +167,10 @@ export default function DuesPaymentForm() {
             value={payAmount}
             onChange={(e) => setPayAmount(e.target.value)}
           />
-          <p className="text-[12px] text-on-surface-variant mt-1">You can pay any amount.</p>
+          <p className="text-[12px] text-on-surface-variant mt-1">
+            You can pay any amount.
+            {fee > 0 && ` Paystack's fee of ${ghs(fee)} is added, so Pax Romana receives the full ${ghs(payAmount)}.`}
+          </p>
         </div>
 
         {extra > 0 && (
@@ -190,7 +201,7 @@ export default function DuesPaymentForm() {
           className="w-full bg-primary text-on-primary px-6 py-3 rounded-full font-label-md text-label-md hover:bg-primary/90 transition-colors shadow-md flex items-center justify-center gap-2 disabled:opacity-60"
         >
           <span className="material-symbols-outlined text-sm">payment</span>
-          {status === "processing" ? "Processing..." : `Pay ${ghs(Number(payAmount) || 0)}`}
+          {status === "processing" ? "Processing..." : `Pay ${ghs(total || Number(payAmount) || 0)}`}
         </button>
       </form>
     </div>

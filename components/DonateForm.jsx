@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { withFee } from "@/lib/fees";
 
 const DEFAULT_LABELS = {
   customAmount: "Custom Amount (GHS)",
@@ -21,10 +22,13 @@ export default function DonateForm({ amounts = [50, 100, 200], labels: labelsPro
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [isAnonymous, setIsAnonymous] = useState(false);
+  const [coverFee, setCoverFee] = useState(true); // the donor can untick it
   const [status, setStatus] = useState("idle"); // idle | processing | success | error
   const [message, setMessage] = useState("");
 
   const effectiveAmount = customAmount ? Number(customAmount) : amount;
+  const { total, fee } = withFee(effectiveAmount);
+  const charge = coverFee && fee > 0 ? total : effectiveAmount;
 
   async function handlePay(event) {
     event.preventDefault();
@@ -51,10 +55,15 @@ export default function DonateForm({ amounts = [50, 100, 200], labels: labelsPro
     popup.newTransaction({
       key: process.env.NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY,
       email,
-      amount: Math.round(effectiveAmount * 100), // GHS -> pesewas
+      amount: Math.round(charge * 100), // GHS -> pesewas (with Paystack's fee, if the donor chose to cover it)
       currency: "GHS",
       // Lets the Paystack webhook record the gift if this page is closed before it confirms.
-      metadata: { type: "donation", name: isAnonymous ? "Anonymous" : name, isAnonymous },
+      metadata: {
+        type: "donation",
+        name: isAnonymous ? "Anonymous" : name,
+        isAnonymous,
+        ...(charge > effectiveAmount ? { base: Math.round(effectiveAmount * 100) } : {}),
+      },
       onSuccess: (transaction) => {
         fetch("/api/payments/verify", {
           method: "POST",
@@ -171,6 +180,21 @@ export default function DonateForm({ amounts = [50, 100, 200], labels: labelsPro
         </label>
       </div>
 
+      {fee > 0 && (
+        <div className="flex items-start space-x-3">
+          <input
+            className="w-5 h-5 mt-0.5 rounded border-outline-variant text-primary focus:ring-primary bg-surface-container-low"
+            id="cover-fee"
+            type="checkbox"
+            checked={coverFee}
+            onChange={(e) => setCoverFee(e.target.checked)}
+          />
+          <label className="font-body-sm text-body-sm text-on-surface-variant cursor-pointer" htmlFor="cover-fee">
+            Add GHS {fee.toFixed(2)} to cover Paystack&apos;s fee, so Pax Romana receives the full GHS {Number(effectiveAmount).toFixed(2)}
+          </label>
+        </div>
+      )}
+
       {message && (
         <p
           className={`font-body-sm text-body-sm ${
@@ -186,7 +210,7 @@ export default function DonateForm({ amounts = [50, 100, 200], labels: labelsPro
         type="submit"
         disabled={status === "processing"}
       >
-        <span>{status === "processing" ? "Processing..." : labels.button.replace("{amount}", String(effectiveAmount || 0))}</span>
+        <span>{status === "processing" ? "Processing..." : labels.button.replace("{amount}", charge > effectiveAmount ? charge.toFixed(2) : String(effectiveAmount || 0))}</span>
         <span className="material-symbols-outlined" style={{ fontSize: "20px" }}>
           volunteer_activism
         </span>

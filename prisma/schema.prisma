@@ -58,15 +58,19 @@ model VerificationToken {
   @@map("verification_tokens")
 }
 
-// Monthly dues. Each rate applies from `startsOn` (first day of a month) until the
-// next rate starts. A member owes the rate for every month from their dues start
-// until their membership ends; their balance is that minus all their DUES payments,
-// so paying more than owed simply pays months ahead.
+// Dues periods (usually a semester or an academic year). Each period charges `amount`
+// every month from `startsOn` to `endsOn` (both the first day of a month, inclusive);
+// months outside every period (holidays) are not charged. An empty `endsOn` runs on
+// until the next period starts. A member owes the amount for every month in a period,
+// from their dues start until their membership ends; their balance is that minus all
+// their DUES payments, so paying more than owed simply pays months ahead.
 model DuesRate {
-  id        String   @id @default(cuid())
-  amount    Decimal  @db.Decimal(10, 2)
-  startsOn  DateTime @unique
-  createdAt DateTime @default(now())
+  id        String    @id @default(cuid())
+  name      String    @default("")
+  amount    Decimal   @db.Decimal(10, 2)
+  startsOn  DateTime  @unique
+  endsOn    DateTime?
+  createdAt DateTime  @default(now())
 
   @@map("dues_rates")
 }

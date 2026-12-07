@@ -1,5 +1,5 @@
 export default function sitemap() {
-  const baseUrl = "https://paxromanagctu.com"; // swap to your actual domain once live
+  const baseUrl = (process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXTAUTH_URL || "https://paxromanagctu.com").trim().replace(/\/+$/, "");
 
   const staticRoutes = [
     "",

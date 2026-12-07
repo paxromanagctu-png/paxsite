@@ -97,9 +97,9 @@ export default async function Page() {
           />
           <Stat
             icon="calendar_month"
-            label="Monthly dues"
-            value={ledger.rate > 0 ? ghs(ledger.rate) : "Not set"}
-            sub={ledger.rate > 0 ? "per month" : "Check back soon"}
+            label="Dues per month"
+            value={ledger.rate > 0 ? ghs(ledger.rate) : "None now"}
+            sub={ledger.rate > 0 ? "this semester" : "No dues this month (holiday or not set)"}
           />
           <Stat
             icon="account_balance_wallet"

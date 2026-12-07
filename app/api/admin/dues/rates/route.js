@@ -1,30 +1,31 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin, readJson, audit } from "@/lib/records";
-import { getRates, monthStart, addMonths, monthLabel } from "@/lib/dues";
+import { getRates, periodLabel } from "@/lib/dues";
+import { readPeriod } from "@/lib/duesPeriodInput";
 
-// Set the monthly dues from a month onwards: { amount, startsOn: "YYYY-MM" }.
-// The first rate may start in the past (e.g. the start of the academic year);
-// later changes start this month or later, so months already billed keep their rate.
+// Add a dues period: { name, amount (per month), startsOn: "YYYY-MM", endsOn: "YYYY-MM" }.
+// Students are charged the amount for every month from the first to the last month.
 export async function POST(request) {
   const { error, session } = await requireAdmin();
   if (error) return error;
   const body = (await readJson(request)) || {};
-  const errors = {};
-
-  const amount = Math.round(Number(body.amount) * 100) / 100;
-  if (!Number.isFinite(amount) || amount <= 0 || amount > 10000) errors.amount = "Enter the monthly dues in GHS.";
-
-  const startsOn = /^\d{4}-\d{2}$/.test(body.startsOn || "") ? new Date(`${body.startsOn}-01T00:00:00Z`) : null;
-  const thisMonth = monthStart(new Date());
   const rates = await getRates();
-  if (!startsOn) errors.startsOn = "Choose the month it starts.";
-  else if (rates.length && startsOn < thisMonth) errors.startsOn = "Changes can start this month or later; earlier months keep the rate they had.";
-  else if (startsOn < addMonths(thisMonth, -24)) errors.startsOn = "Choose a month within the last two years.";
-  else if (startsOn > addMonths(thisMonth, 24)) errors.startsOn = "Choose a month within the next two years.";
+  const { data, errors } = readPeriod(
+    { name: body.name, amount: body.amount ?? "", startsOn: body.startsOn ?? "", endsOn: body.endsOn ?? "" },
+    { rates },
+  );
   if (Object.keys(errors).length) return NextResponse.json({ error: "Some fields need attention.", errors }, { status: 400 });
 
-  const rate = await prisma.duesRate.upsert({ where: { startsOn }, create: { amount, startsOn }, update: { amount } });
-  await audit(session, "UPDATED_DUES", `Monthly dues GHS ${amount} from ${monthLabel(startsOn)}`);
+  // Periods set before the last month existed run on until the next one: end them here.
+  const open = rates.filter((r) => !r.endsOn && r.startsOn < data.startsOn);
+  const rate = await prisma.$transaction(async (tx) => {
+    for (const r of open) {
+      const end = new Date(Date.UTC(data.startsOn.getUTCFullYear(), data.startsOn.getUTCMonth() - 1, 1));
+      await tx.duesRate.update({ where: { id: r.id }, data: { endsOn: end } });
+    }
+    return tx.duesRate.create({ data });
+  });
+  await audit(session, "UPDATED_DUES", `Added dues period ${periodLabel(data)}: GHS ${data.amount} a month`);
   return NextResponse.json({ rate: { ...rate, amount: Number(rate.amount) } });
 }

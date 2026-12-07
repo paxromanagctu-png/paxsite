@@ -115,7 +115,7 @@ function Dashboard({ data }) {
     pending > 0 && { href: "/portal/admin/approvals", icon: "how_to_reg", text: `${pending} registration${pending === 1 ? "" : "s"} waiting for approval` },
     unread > 0 && { href: "/portal/admin/messages", icon: "mail", text: `${unread} unread message${unread === 1 ? "" : "s"}` },
     stories > 0 && { href: "/portal/admin/content/history", icon: "history_edu", text: `${stories} shared stor${stories === 1 ? "y" : "ies"} to review` },
-    !dues.rates.length && { href: "/portal/admin/dues", icon: "payments", text: "Monthly dues haven't been set yet" },
+    !dues.rates.length && { href: "/portal/admin/dues", icon: "payments", text: "Dues haven't been set yet: add the current semester" },
     noEnrollment > 0 && { href: "/portal/admin/dues", icon: "event", text: `${noEnrollment} member${noEnrollment === 1 ? " has" : "s have"} no enrollment date` },
     ending > 0 && { href: "/portal/admin/dues", icon: "school", text: `${ending} membership${ending === 1 ? "" : "s"} ending in the next 60 days` },
     drafts > 0 && { href: "/portal/admin/announcements", icon: "edit_note", text: `${drafts} draft announcement${drafts === 1 ? "" : "s"}` },
@@ -129,7 +129,7 @@ function Dashboard({ data }) {
           icon="account_balance_wallet"
           label="Dues this month"
           value={ghs(s.collectedThisMonth)}
-          sub={dues.current ? `${ghs(dues.current.amount)} per member per month` : "Dues not set yet"}
+          sub={dues.current ? `${ghs(dues.current.amount)} per member per month` : dues.rates.length ? "Holiday: no dues this month" : "Dues not set yet"}
           href="/portal/admin/dues"
         />
         <Stat

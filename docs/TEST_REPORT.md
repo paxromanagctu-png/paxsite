@@ -10,7 +10,7 @@ The platform works. Every page, every user flow, and every security check that c
 | Area | Checks | Result |
 |---|---|---|
 | Production build | Full build of every page | ✅ Builds cleanly |
-| Database | Schema, 19 migrations, row-level security on all 22 tables | ✅ All pass |
+| Database | Schema, 20 migrations, row-level security on all 22 tables | ✅ All pass |
 | Core logic (unit tests) | 20 tests: two-step codes, dues maths, uploads, emails, PDFs, validation | ✅ 20 / 20 |
 | End-to-end (real requests) | 240 checks across 17 areas (below) | ✅ All pass after fixes |
 | Visual (real browser) | 38 pages × desktop and phone = 76 page views | ✅ All render; 4 issues fixed |
@@ -21,7 +21,7 @@ The platform works. Every page, every user flow, and every security check that c
 
 ### Static checks
 - The production build (`next build`) completes with no errors.
-- The Prisma schema is valid, and all 19 migrations apply.
+- The Prisma schema is valid, and all 20 migrations apply.
 - Content definitions and their previews agree (`npm run check:content`).
 - Every one of the 22 database tables has row-level security on, and Supabase's public roles have no access (`npm run check:rls`).
 - No secrets are in the repository or its history. `.env` and `.env.local` are git-ignored, and `ENV_ADDITIONS.txt` has placeholders only.
@@ -113,7 +113,7 @@ These need the society's live accounts, or real devices:
 | SMS (Arkesel) | Send one announcement by SMS to an exco member's number. Check the sender name and the balance warning. |
 | Email delivery | With the domain mail: register a test account, then check the approval, reset and receipt emails reach the inbox (not spam). Set up SPF, DKIM and DMARC. |
 | Photo uploads to Cloudinary | Upload one photo in Gallery and one executive photo. |
-| The live database | Apply the 9 waiting migrations on Supabase, then run `npm run check:rls` against it. |
+| The live database | ✅ Done 7 Dec 2026: all 20 migrations applied to the new Supabase project (eu-west-1), and `npm run check:rls` passed. The local admin and student accounts and the gallery (1 album, 3 photos) were copied there. |
 | Vercel | Set every environment variable (`HANDOFF.md` §9), deploy, and check that the daily job runs (Settings → Cron Jobs). |
 | Other browsers and real phones | Open the site in Safari (iPhone), Chrome (Android) and Firefox. |
 | Screen readers, heavy traffic | Not tested. Fine for a society site; worth doing if the site grows. |

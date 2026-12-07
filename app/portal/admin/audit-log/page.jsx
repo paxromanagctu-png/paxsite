@@ -81,7 +81,8 @@ export default function Page() {
           <h2 className="font-headline-lg-mobile md:font-headline-lg text-headline-lg-mobile md:text-headline-lg text-primary">Activity Log</h2>
           <p className="font-body-md text-body-md text-on-surface-variant mt-1 max-w-2xl">
             Everything that changes on the platform: who did it and when. Members, dues and gifts, website content, announcements, sign-ins, and the automatic
-            daily jobs. Entries can't be edited or removed.
+            daily jobs. Nobody can edit or delete entries. Old routine entries are removed automatically: sign-ins after 6 months, website edits after 2
+            years. Money, members and admin access are kept for good.
           </p>
         </div>
         <div className="flex gap-2 self-start md:self-auto">

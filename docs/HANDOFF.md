@@ -1,9 +1,9 @@
 # Pax Romana GCTU platform: handoff
 
-> **Built by Frank, and given to Pax Romana GCTU as a donation from the 2026 batch.**
-> May it serve the society well for many years. Please keep this document up to date when you change the platform.
+> **A gift from the 2026 batch to Pax Romana GCTU.**
+> We hope it serves the society well for many years. Please keep this document up to date when you change the platform.
 
-Written December 2026.
+Written by the 2026 batch, December 2026. Development started 8 August 2026. Lead developer: Frank.
 
 This document has two parts:
 
@@ -47,7 +47,7 @@ One website that does three jobs:
 | | Who uses it | What for |
 |---|---|---|
 | **Public website** | Anyone | Learn about the society, its history and executives; announcements; gallery; spiritual library; donate; contact; newsletter |
-| **Student portal** | Approved members | Pay monthly dues, download receipts, read announcements (including members-only ones), manage their profile |
+| **Student portal** | Approved members | Pay dues, download receipts, read announcements (including members-only ones), manage their profile |
 | **Admin portal** | The executive committee | Approve members, send announcements by email and SMS, manage dues, donations and the society's finances, edit every word and photo on the website, see a log of everything that happens |
 
 There are only two kinds of account: **members** (students) and **admins** (executives).
@@ -73,12 +73,15 @@ There are only two kinds of account: **members** (students) and **admins** (exec
 1. A student **registers** at `/register`: name, email, student ID, phone, the month they started at GCTU, and a password. They get a "we've received your registration" email.
 2. An admin **approves** them (Member Approvals), and they get a welcome email. If an admin rejects them, they get a polite email and their details are deleted.
 3. Once approved they can sign in and see:
-   - **Dashboard:** their dues standing, the monthly amount, what they've paid, when their membership ends, the latest announcements, and recent payments.
+   - **Dashboard:** their dues standing, this semester's monthly amount, what they've paid, when their membership ends, the latest announcements, and recent payments.
    - **Announcements:** every published announcement, including members-only ones.
    - **Payments:** pay dues online (card or mobile money through Paystack), see their history, and download a **PDF receipt** for each payment.
    - **Profile:** change their details and password.
 
-**Dues are monthly.** A member owes the monthly amount for every month from when they joined until their membership ends.
+**Dues are set per semester.** The exco adds a **dues period** for each semester (or a whole academic year): a name, the amount per month, and the months from school starting to vacating, e.g. *First semester 2026/27, GHS 20 a month, September to December*. A member owes that amount for every month of every period from when they joined until their membership ends. **Months between periods (holidays) are free.**
+
+- **Joining partway through a period:** the member owes only the months from when they were approved.
+- **Paying online adds Paystack's fee** (1.95%) on top, so the society receives the full amount. Paying GHS 20 of dues costs the student GHS 20.40. Cash and bank payments recorded by an admin have no fee. Donors on Support Us can choose to cover the fee (ticked by default).
 
 - **Paying more than they owe:** the member chooses whether the extra **pays future months ahead** or is a **gift to the society**.
 - **When membership ends:** this is worked out from the enrollment month, 4 years and 3 months by default (Dues → Rules). The login closes automatically when it ends.
@@ -95,10 +98,10 @@ Sign in at `/login` with an admin account; you land on `/portal/admin`.
 | **Announcements** | Write announcements. Choose who sees them (everyone, public only, or students only), save drafts, publish, and send by **email and SMS**. Pick an **email design** for each one (Classic, Spotlight, Official letter, Simple note) with a live preview. The **Newsletter subscribers** tab lists everyone who signed up for email updates (form in every public page's footer and on the Spiritual Library page): search, add someone from a sign-up sheet, remove, CSV. Subscribers receive announcements whose audience is *Public + Students* or *Public only* |
 | **Content Management** | Edit every page's text and photos, executives, past executives, society people, history stories, gallery albums, patrons, and **every automatic email** (Content → Emails), each with a preview |
 | **Messages** | Messages sent through the Contact page |
-| **Dues Management** | Set the monthly amount (a change applies only from a chosen month, so past dues never change), record cash or bank payments, adjust a member's membership dates, see who owes what. **PDF and CSV reports** |
+| **Dues Management** | Add a **dues period** for each semester (name, amount per month, first and last month). Once a period has started its amount is fixed, so nobody's past dues change; its last month can still be moved if the vacation date changes. A period that hasn't started can be edited or removed. Record cash or bank payments, adjust a member's membership dates, see who owes what. **PDF and CSV reports** |
 | **Donations** | Patrons, cash donations, and whether each donor is shown publicly |
 | **Finance** | Everything received and spent: dues, donations and gifts, **offerings**, other income, and **spending**. Pick any period (month, academic year, custom dates…). **Money in / Money out** records offerings and spending by hand. Mistakes are **voided with a reason**, never deleted. **PDF report** for the treasurer, plus CSV |
-| **Activity Log** | A record of everything that changes on the platform: who did it and when. It can't be edited or deleted. Filter by area, person and date; **PDF or CSV** |
+| **Activity Log** | A record of everything that changes on the platform: who did it and when. Nobody can edit or delete entries, admins included. Filter by area, person and date; **PDF or CSV**. Old routine entries are removed **automatically, in code only**: sign-ins after 6 months, website edits and automatic notices after 2 years. Money, members, approvals and admin access are kept for good |
 | **Admins & Password** | The admin team, **invite a new admin** by email, remove someone's admin access, your own password, and **two-step sign-in** |
 
 ### Two-step sign-in (strongly recommended for every admin)
@@ -121,7 +124,7 @@ When a new executive committee takes over:
 4. Update **Content Management → Executives** (and move the outgoing ones to Past Executives).
 5. **Treasurer:**
    - Download the year's **Finance PDF report** (period: the academic year) and the **Dues PDF report** for the records.
-   - Check the monthly dues amount under **Dues → Change monthly dues**. A new amount applies only from the month you choose.
+   - Add the coming semesters under **Dues → Add dues period**, before each one starts.
 6. Make sure the society still controls the accounts in [section 6](#6-accounts-and-services-the-society-owns), and that the logins have been passed on safely, never by WhatsApp or plain email.
 7. If someone technical maintains the site, give them this document.
 
@@ -215,6 +218,7 @@ Set these in `.env.local` locally, and in **Vercel → Project → Settings → 
 | `CONTACT_INBOX_EMAIL` | No | Where contact-form messages are emailed (defaults to `MAIL_FROM_ADDRESS`) |
 | `ARKESEL_API_KEY`, `ARKESEL_SENDER_ID` | For SMS | Arkesel account and approved sender ID |
 | `ARKESEL_LOW_BALANCE_THRESHOLD` | No | SMS balance that triggers a warning (default 20) |
+| `NEXT_PUBLIC_PAYSTACK_FEE_PERCENT` | No | Paystack's fee added to online payments, in percent (default `1.95`). `0` = the society absorbs the fee |
 | `CRON_SECRET` | Yes | Protects the daily job. **At least 16 characters**, or the job refuses every call |
 | `TWO_FACTOR_KEY` | Yes | Encrypts two-step sign-in secrets. **At least 32 characters. Never change it** once admins use two-step sign-in, or they all have to set it up again |
 | `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` | No | Only for `prisma/seed.js` (first admin) |
@@ -261,7 +265,7 @@ The main tables in `prisma/schema.prisma`:
 | Model | What it holds |
 |---|---|
 | `User` | Members and admins: role (`STUDENT`/`ADMIN`), status (`PENDING`/`APPROVED`/`REJECTED`/`ALUMNI`), enrollment and membership dates, password hash, two-step sign-in fields |
-| `DuesRate` | The monthly dues amount and the month it starts from (history kept) |
+| `DuesRate` | A dues period: name, amount per month, first and last month (`endsOn`; empty on rates set before periods existed, which run until the next period). History kept |
 | `Payment` | Every dues payment and donation (online or recorded by an admin). References starting `MANUAL-` were recorded by hand; `-GIFT` marks the gift part of a dues payment |
 | `Patron` | Donors, and whether they're shown publicly |
 | `FinanceEntry` | Offerings, other income and spending recorded by hand. Never deleted, only voided |
@@ -286,7 +290,9 @@ The main tables in `prisma/schema.prisma`:
 To make new text editable, add a field to the definition and use `c["<key>"]` in the view.
 
 **Dues** (`lib/dues.js`).
-- **The ledger:** `computeLedger()` adds up the monthly rate for every billable month, minus everything the member paid, and works out how far ahead they're paid.
+- **The ledger:** `computeLedger()` adds up the period's amount for every billable month inside a period (holiday months cost nothing), minus everything the member paid, and works out how far ahead they're paid (skipping holidays).
+- **Periods:** `lib/duesPeriodInput.js` checks a period (no overlaps; a started period's amount and first month are fixed).
+- **Paystack fee:** `lib/fees.js`. The browser charges `amount / (1 − rate)` and sends the amount before the fee as `metadata.base`; the server credits `base` only if what was paid covers it plus the fee, otherwise the whole charge.
 - **Recording payments:** `recordDuesPayment()` splits an overpayment into dues and a gift when the member chooses "gift".
 
 **Payments** (`lib/payments.js`).
@@ -299,7 +305,7 @@ To make new text editable, add a field to the definition and use `c["<key>"]` in
 - **Email designs:** `EMAIL_DESIGNS` and `announcementEmail()` in `lib/emailTemplates.js`; the choice is stored on `Announcement.emailDesign`. To add a design, add an entry to `EMAIL_DESIGNS`, a renderer to `DESIGNS`, and a thumbnail to `DesignThumb` in the Announcements admin page. Automatic emails (Content → Emails) use the Classic look.
 - **Bulk email:** announcements use `sendBulkEmail`. Subscribers who aren't members get a signed unsubscribe link (`lib/unsubscribe.js`).
 
-**The daily job** (`/api/cron/daily`, 07:00 UTC): it closes memberships that have ended, sends dues reminders and goodbyes (`lib/membership.js`), warns if the SMS balance is low, and clears old rate-limit counters. Its database use also keeps Supabase's free tier awake.
+**The daily job** (`/api/cron/daily`, 07:00 UTC): it closes memberships that have ended, sends dues reminders and goodbyes (`lib/membership.js`), warns if the SMS balance is low, removes old activity log entries by the fixed rules in `lib/auditRetention.js` (the only place entries are ever deleted), and clears old rate-limit counters. Its database use also keeps Supabase's free tier awake.
 
 **Reports and receipts.**
 - **Builder:** `lib/pdf.js` is a small PDF builder (letterhead, tables, page numbers).
@@ -406,7 +412,7 @@ npx dotenv -e .env.production.local -- node scripts/check-rls.mjs
 
 ## 17. Current state and what's left
 
-**Built and tested** (December 2026): everything in Part 1. That includes monthly dues with pay-ahead or gift, the Paystack webhook, editable emails, the Activity Log, Finance with PDF reports, receipts, admin invites and two-step sign-in, and the security hardening in section 13.
+**Built and tested** (December 2026): everything in Part 1. That includes dues per semester with pay-ahead or gift and the Paystack fee passed on, the Paystack webhook, editable emails, the Activity Log, Finance with PDF reports, receipts, admin invites and two-step sign-in, and the security hardening in section 13.
 
 **Before going live:**
 1. Commit everything to git and deploy a **preview** on Vercel.
@@ -425,4 +431,4 @@ npx dotenv -e .env.production.local -- node scripts/check-rls.mjs
 
 ---
 
-*Pax Romana GCTU · Liberation For Peace. Built by Frank as the 2026 batch's gift to the society.*
+*Pax Romana GCTU · Liberation For Peace. The 2026 batch's gift to the society.*
