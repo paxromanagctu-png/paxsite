@@ -136,6 +136,15 @@ export default function HomeView({ content: c, data = {} }) {
                 </div>
                 <h3 className="font-headline-sm text-headline-sm md:text-headline-md text-on-primary mb-3">{featured.title}</h3>
                 <p className="font-body-md text-body-md text-on-primary-container line-clamp-4 whitespace-pre-line mb-4">{featured.body}</p>
+                {featured.links?.length > 0 && (
+                  <div className="mb-4 flex flex-wrap gap-4">
+                    {featured.links.map((l) => (
+                      <a key={l.url} href={l.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-label-md text-label-md text-secondary-fixed hover:underline">
+                        {l.label || "Open the link"} <span className="material-symbols-outlined text-[18px]">open_in_new</span>
+                      </a>
+                    ))}
+                  </div>
+                )}
                 <div className="flex items-center gap-2 text-on-primary/70 font-body-sm text-body-sm mt-auto pt-4 border-t border-on-primary/10">
                   <span className="material-symbols-outlined text-[16px]">calendar_month</span>
                   <span>{formatDate(featured.createdAt)}</span>
@@ -152,6 +161,15 @@ export default function HomeView({ content: c, data = {} }) {
                   >
                     <h3 className="font-headline-sm text-headline-sm text-primary mb-2 group-hover:text-secondary transition-colors">{a.title}</h3>
                     <p className="font-body-sm text-body-sm text-on-surface-variant line-clamp-3 mb-4 whitespace-pre-line">{a.body}</p>
+                    {a.links?.length > 0 && (
+                      <div className="-mt-2 mb-4 flex flex-wrap gap-4">
+                        {a.links.map((l) => (
+                          <a key={l.url} href={l.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-label-md text-label-md text-secondary hover:underline">
+                            {l.label || "Open the link"} <span className="material-symbols-outlined text-[18px]">open_in_new</span>
+                          </a>
+                        ))}
+                      </div>
+                    )}
                     <div className="flex items-center gap-2 text-primary/70 font-body-sm text-body-sm mt-auto pt-3 border-t border-outline-variant/10">
                       <span className="material-symbols-outlined text-[16px]">{CATEGORY_ICON[a.category] || "campaign"}</span>
                       <span>{formatDate(a.createdAt)}</span>

@@ -5,6 +5,7 @@ import { authOptions } from "@/lib/authOptions";
 import { prisma } from "@/lib/prisma";
 import { announcementInput } from "@/lib/announcementInput";
 import { logActivity } from "@/lib/activity";
+import { LINKS, syncLinks } from "@/lib/shortLink";
 
 export async function GET(request, { params }) {
   const session = await getServerSession(authOptions);
@@ -15,7 +16,7 @@ export async function GET(request, { params }) {
   const { id } = await params;
   const announcement = await prisma.announcement.findUnique({
     where: { id },
-    include: { author: { select: { name: true } }, messageLogs: { orderBy: { sentAt: "desc" } } },
+    include: { author: { select: { name: true } }, messageLogs: { orderBy: { sentAt: "desc" } }, ...LINKS },
   });
 
   if (!announcement) {
@@ -32,12 +33,14 @@ export async function PATCH(request, { params }) {
   }
 
   const { id } = await params;
-  const { data, error } = announcementInput(await request.json().catch(() => null), { partial: true });
+  const { data, links, error } = announcementInput(await request.json().catch(() => null), { partial: true });
   if (error) return NextResponse.json({ error }, { status: 400 });
 
   const before = await prisma.announcement.findUnique({ where: { id }, select: { status: true } });
   if (!before) return NextResponse.json({ error: "Announcement not found." }, { status: 404 });
-  const announcement = await prisma.announcement.update({ where: { id }, data });
+  await prisma.announcement.update({ where: { id }, data });
+  if (links) await syncLinks(id, links);
+  const announcement = await prisma.announcement.findUnique({ where: { id }, include: LINKS });
   revalidatePath("/announcements");
   revalidatePath("/");
   const what = before.status !== announcement.status ? (announcement.status === "PUBLISHED" ? "Published" : "Unpublished") : "Edited";

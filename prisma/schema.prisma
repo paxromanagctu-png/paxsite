@@ -44,6 +44,8 @@ model User {
   adminInvites       AdminInvite[]
   financeEntries     FinanceEntry[]      @relation("FinanceRecordedBy")
 
+  scheduledSends ScheduledSend[] @relation("ScheduledSendCreator")
+
   @@map("users")
 }
 
@@ -106,8 +108,59 @@ model Announcement {
   createdAt   DateTime             @default(now())
   author      User                 @relation("AnnouncementAuthor", fields: [createdBy], references: [id])
   messageLogs MessageLog[]
+  scheduled   ScheduledSend[]
+  links       AnnouncementLink[]
 
   @@map("announcements")
+}
+
+// Web links on an announcement (a form, a flyer, a map; up to 3): lines at the end of the
+// SMS, in the email and on the website. In SMS each goes as <site>/l/<code>, which
+// redirects to `url` and counts the tap (app/l/[code]/route.js).
+model AnnouncementLink {
+  id             String       @id @default(cuid())
+  announcementId String
+  position       Int // 0, 1, 2: the order shown
+  url            String
+  label          String       @default("") // e.g. "Register", "Flyer"; empty = just the link
+  code           String       @unique
+  clicks         Int          @default(0) // taps from SMS (link-preview robots not counted)
+  createdAt      DateTime     @default(now())
+  announcement   Announcement @relation(fields: [announcementId], references: [id], onDelete: Cascade)
+
+  @@index([announcementId, position])
+  @@map("announcement_links")
+}
+
+// An announcement email or SMS set to go out later. The job at /api/cron/send-scheduled
+// (every 15 minutes, vercel.json) sends whatever is due. Email and SMS are separate rows,
+// so either can be scheduled, sent or cancelled on its own.
+model ScheduledSend {
+  id             String         @id @default(cuid())
+  announcementId String
+  channel        MessageChannel
+  smsTo          String? // SMS only: a key of SMS_GROUPS (lib/smsUtils.js)
+  emailTo        String? // email only: a key of EMAIL_GROUPS; empty on older rows = by the announcement's audience
+  extra          String[]       @default([]) // people outside the platform: emails or +233 numbers, for this channel
+  sendAt         DateTime
+  status         ScheduleStatus @default(PENDING)
+  result         String? // what happened, in words
+  createdById    String
+  createdAt      DateTime       @default(now())
+  sentAt         DateTime?
+  announcement   Announcement   @relation(fields: [announcementId], references: [id], onDelete: Cascade)
+  createdBy      User           @relation("ScheduledSendCreator", fields: [createdById], references: [id])
+
+  @@index([status, sendAt])
+  @@map("scheduled_sends")
+}
+
+enum ScheduleStatus {
+  PENDING
+  SENDING
+  SENT
+  FAILED
+  CANCELLED
 }
 
 model MessageLog {

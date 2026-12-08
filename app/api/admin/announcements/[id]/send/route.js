@@ -2,13 +2,20 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/authOptions";
 import { prisma } from "@/lib/prisma";
-import { sendBulkEmail, siteUrl } from "@/lib/email";
-import { unsubscribeUrl } from "@/lib/unsubscribe";
 import { logActivity } from "@/lib/activity";
-import { announcementEmail } from "@/lib/emailTemplates";
-import { getPageContent } from "@/lib/content/getPageContent";
-import { sendBulkSms } from "@/lib/arkesel";
+import { groupLabel, groupsFor, MAX_EXTRA, parseExtras } from "@/lib/smsUtils";
+import { LINKS } from "@/lib/shortLink";
+import { emailPlan, smsPlan, sendEmails, sendTexts, SendError } from "@/lib/announcementSend";
 
+const MAX_AHEAD_DAYS = 90;
+const when = (d) => new Date(d).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Accra" });
+
+// Send an announcement: { email, sms (true|false), to: ["STUDENTS","EXCO","NEWSLETTER"] (any mix;
+//   texts go to students and exco only), extraEmails, extraPhones (people outside the platform,
+//   for this send only), sendAt?: ISO time }.
+// Email and SMS are separate: either one, or both. Without sendAt (or with a time in the next
+// minute) it goes now; otherwise it is scheduled and sent by /api/cron/send-scheduled.
+// Sending now checks everything first (recipients, SMS credits), so it never stops halfway.
 export async function POST(request, { params }) {
   const session = await getServerSession(authOptions);
   if (!session?.user || session.user.role !== "ADMIN") {
@@ -16,117 +23,64 @@ export async function POST(request, { params }) {
   }
 
   const { id } = await params;
-  const { channel } = await request.json(); // "EMAIL" | "SMS"
+  const body = (await request.json().catch(() => null)) || {};
+  const email = body.email === true;
+  const sms = body.sms === true;
+  if (!email && !sms) return NextResponse.json({ error: "Choose email, SMS or both." }, { status: 400 });
+  const emailGroups = groupsFor(body.to, "email");
+  const smsGroups = groupsFor(body.to, "sms");
 
-  if (!["EMAIL", "SMS"].includes(channel)) {
-    return NextResponse.json({ error: "Invalid channel." }, { status: 400 });
+  // People outside the platform. Anything we can't read is refused, so nobody is silently left out.
+  const extraEmails = email ? parseExtras(Array.isArray(body.extraEmails) ? body.extraEmails : [], "email") : { valid: [], invalid: [] };
+  const extraPhones = sms ? parseExtras(Array.isArray(body.extraPhones) ? body.extraPhones : [], "phone") : { valid: [], invalid: [] };
+  const bad = [...extraEmails.invalid, ...extraPhones.invalid];
+  if (bad.length) return NextResponse.json({ error: `Check these: ${bad.slice(0, 5).join(", ")}${bad.length > 5 ? "…" : ""}. Phone numbers must be Ghana numbers (024… or +233…).` }, { status: 400 });
+  if (extraEmails.valid.length > MAX_EXTRA || extraPhones.valid.length > MAX_EXTRA) {
+    return NextResponse.json({ error: `Add at most ${MAX_EXTRA} extra email addresses and ${MAX_EXTRA} phone numbers per send.` }, { status: 400 });
   }
 
-  const announcement = await prisma.announcement.findUnique({ where: { id } });
-  if (!announcement) {
-    return NextResponse.json({ error: "Announcement not found." }, { status: 404 });
+  let sendAt = null;
+  if (body.sendAt) {
+    sendAt = new Date(body.sendAt);
+    if (Number.isNaN(sendAt.getTime())) return NextResponse.json({ error: "Choose a valid date and time." }, { status: 400 });
+    if (sendAt.getTime() < Date.now() + 60 * 1000) sendAt = null; // now, or a moment from now: just send
+    else if (sendAt.getTime() > Date.now() + MAX_AHEAD_DAYS * 86400000) {
+      return NextResponse.json({ error: `Choose a time within the next ${MAX_AHEAD_DAYS} days.` }, { status: 400 });
+    }
   }
+
+  const announcement = await prisma.announcement.findUnique({ where: { id }, include: LINKS });
+  if (!announcement) return NextResponse.json({ error: "Announcement not found." }, { status: 404 });
 
   try {
-    if (channel === "EMAIL") {
-      const students =
-        announcement.audience !== "PUBLIC_ONLY"
-          ? await prisma.user.findMany({
-              where: { status: "APPROVED", role: "STUDENT" },
-              select: { email: true },
-            })
-          : [];
+    // Check both before doing either (for a schedule, the credits are checked again when it goes out).
+    const emailTo = email ? await emailPlan(announcement, emailGroups, extraEmails.valid) : null;
+    const smsTo = sms ? await smsPlan(announcement, smsGroups, { checkCredits: !sendAt, extra: extraPhones.valid }) : null;
 
-      const subscribers =
-        announcement.audience !== "STUDENTS"
-          ? await prisma.newsletterSubscriber.findMany({ select: { id: true, email: true } })
-          : [];
-
-      const recipients = [
-        ...new Set([...students.map((s) => s.email), ...subscribers.map((s) => s.email)]),
-      ];
-
-      if (recipients.length === 0) {
-        return NextResponse.json({ error: "No recipients found for this audience." }, { status: 400 });
-      }
-
-      // Wording around the announcement is edited in Content Management → Announcements → Email.
-      // Subscribers (who aren't members) also get their own unsubscribe link.
-      const text = await getPageContent("announcements");
-      const emailsContent = await getPageContent("emails");
-      const studentEmails = new Set(students.map((s) => s.email));
-      const subscriberIds = Object.fromEntries(subscribers.filter((s) => !studentEmails.has(s.email)).map((s) => [s.email, s.id]));
-      const message = (to) =>
-        announcementEmail({
-          title: announcement.title,
-          body: announcement.body,
-          text,
-          siteUrl: siteUrl(),
-          design: announcement.emailDesign,
-          category: announcement.category,
-          isUrgent: announcement.isUrgent,
-          unsubscribe: subscriberIds[to] ? { url: unsubscribeUrl(subscriberIds[to]), label: emailsContent["emails.common.unsubscribe"] } : undefined,
-        });
-      const result = await sendBulkEmail(recipients, message);
-      await logActivity("SENT_ANNOUNCEMENT", `Emailed "${announcement.title}" to ${result.successCount} of ${recipients.length}`, session.user.id);
-
-      const log = await prisma.messageLog.create({
-        data: {
-          announcementId: id,
-          channel: "EMAIL",
-          recipientCount: recipients.length,
-          successCount: result.successCount,
-          failedCount: result.failedCount,
-          status: result.failedCount === 0 ? "SENT" : result.successCount === 0 ? "FAILED" : "PARTIAL",
-          sentById: session.user.id,
-        },
-      });
-
-      return NextResponse.json({ log });
+    if (sendAt) {
+      const rows = [
+        email && { channel: "EMAIL", emailTo: emailGroups.join(","), extra: extraEmails.valid },
+        sms && { channel: "SMS", smsTo: smsGroups.join(","), extra: extraPhones.valid },
+      ].filter(Boolean);
+      const scheduled = await prisma.$transaction(
+        rows.map((r) => prisma.scheduledSend.create({ data: { ...r, announcementId: id, sendAt, createdById: session.user.id } })),
+      );
+      const who = (groups, n) => [groupLabel(groups), n && `${n} added`].filter(Boolean).join(" + ");
+      const what = [
+        email && `email to ${who(emailGroups, extraEmails.valid.length)}`,
+        sms && `SMS to ${who(smsGroups, extraPhones.valid.length)}`,
+      ]
+        .filter(Boolean)
+        .join(" and ");
+      await logActivity("SCHEDULED_ANNOUNCEMENT", `Scheduled "${announcement.title}" (${what}) for ${when(sendAt)}`, session.user.id);
+      return NextResponse.json({ scheduled });
     }
 
-    if (channel === "SMS") {
-      if (announcement.audience === "PUBLIC_ONLY") {
-        return NextResponse.json(
-          { error: "SMS goes to students only. Change the audience to include students, or send this one by email." },
-          { status: 400 }
-        );
-      }
-      const students = await prisma.user.findMany({
-        where: { status: "APPROVED", role: "STUDENT", phone: { not: null } },
-        select: { phone: true },
-      });
-
-      const recipients = students.map((s) => s.phone).filter(Boolean);
-
-      if (recipients.length === 0) {
-        return NextResponse.json({ error: "No students with a phone number on file." }, { status: 400 });
-      }
-
-      const message = announcement.smsBody || announcement.body;
-      const result = await sendBulkSms(recipients, message);
-
-      const log = await prisma.messageLog.create({
-        data: {
-          announcementId: id,
-          channel: "SMS",
-          recipientCount: recipients.length,
-          successCount: result.successCount,
-          failedCount: result.failedNumbers.length,
-          status:
-            result.failedNumbers.length === 0
-              ? "SENT"
-              : result.successCount === 0
-              ? "FAILED"
-              : "PARTIAL",
-          sentById: session.user.id,
-        },
-      });
-
-      await logActivity("SENT_ANNOUNCEMENT", `Texted "${announcement.title}" to ${log.successCount} of ${log.recipientCount}`, session.user.id);
-      return NextResponse.json({ log, arkeselError: result.error || null });
-    }
+    const log = emailTo ? await sendEmails(announcement, emailTo, session.user.id) : null;
+    const smsLog = smsTo ? await sendTexts(announcement, smsTo, session.user.id) : null;
+    return NextResponse.json({ log, smsLog, arkeselError: smsLog?.arkeselError || null });
   } catch (err) {
+    if (err instanceof SendError) return NextResponse.json({ error: err.message }, { status: err.status });
     console.error("Announcement send failed:", err);
     return NextResponse.json({ error: "Send failed." }, { status: 500 });
   }

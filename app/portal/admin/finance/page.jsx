@@ -204,7 +204,7 @@ function MonthlyChart({ months }) {
     <section className={`${card} p-stack-md`}>
       <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
         <div>
-          <h2 className="font-headline-sm text-headline-sm text-primary">Income by month</h2>
+          <h2 className="font-headline-sm text-headline-sm text-primary">Money in, month by month</h2>
           <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2" aria-label="Legend">
             {SOURCE_KEYS.map((k) => (
               <span key={k} className="inline-flex items-center gap-1.5 font-body-sm text-body-sm text-on-surface-variant">
@@ -331,6 +331,76 @@ function MonthlyChart({ months }) {
   );
 }
 
+// Download menu: the PDF report and the CSV for the chosen period.
+function Downloads({ query }) {
+  const sep = query ? "&" : "";
+  return (
+    <details className="relative group">
+      <summary className="list-none cursor-pointer inline-flex items-center gap-2 px-4 py-2.5 border border-outline-variant text-on-surface-variant rounded-full font-label-md text-label-md hover:border-primary/50 [&::-webkit-details-marker]:hidden">
+        <span className="material-symbols-outlined text-[20px]">download</span> Download
+        <span className="material-symbols-outlined text-[18px] transition-transform group-open:rotate-180">expand_more</span>
+      </summary>
+      <div className="absolute right-0 z-20 mt-2 w-56 rounded-xl border border-surface-variant bg-surface-container-lowest shadow-lg p-1">
+        <a href={`/api/admin/finance?${query}${sep}format=pdf`} className="flex items-start gap-3 rounded-lg px-3 py-2 hover:bg-surface-container-low">
+          <span className="material-symbols-outlined text-[20px] text-primary">picture_as_pdf</span>
+          <span>
+            <span className="block font-label-md text-label-md text-on-surface">PDF report</span>
+            <span className="block text-[12px] text-on-surface-variant">For the treasurer and meetings</span>
+          </span>
+        </a>
+        <a href={`/api/admin/finance?${query}${sep}format=csv`} className="flex items-start gap-3 rounded-lg px-3 py-2 hover:bg-surface-container-low">
+          <span className="material-symbols-outlined text-[20px] text-primary">table_view</span>
+          <span>
+            <span className="block font-label-md text-label-md text-on-surface">CSV</span>
+            <span className="block text-[12px] text-on-surface-variant">Every transaction, for a spreadsheet</span>
+          </span>
+        </a>
+      </div>
+    </details>
+  );
+}
+
+// A list of amounts with a share bar each (money in by source, money out by category).
+function Breakdown({ title, icon, items, total, empty, action }) {
+  return (
+    <section className={`${card} overflow-hidden`}>
+      <div className="flex items-center justify-between gap-3 p-stack-md pb-3">
+        <h2 className="flex items-center gap-2 font-headline-sm text-headline-sm text-primary">
+          <span className="material-symbols-outlined text-[22px] text-on-surface-variant">{icon}</span>
+          {title}
+        </h2>
+        {total > 0 && <span className="font-body-md text-body-md font-semibold tabular-nums">{ghs(total)}</span>}
+      </div>
+      {items.length === 0 ? (
+        <div className="px-stack-md pb-stack-md">
+          <p className="font-body-sm text-body-sm text-on-surface-variant">{empty}</p>
+          {action}
+        </div>
+      ) : (
+        <ul className="px-stack-md pb-stack-md space-y-3">
+          {items.map((it) => {
+            const share = total ? (it.total / total) * 100 : 0;
+            return (
+              <li key={it.key}>
+                <div className="flex items-baseline gap-3 font-body-md text-body-md">
+                  <span className="w-2.5 h-2.5 rounded-sm shrink-0 self-center" style={{ background: it.color }} />
+                  <span className="flex-1 min-w-0 text-on-surface">{it.label}</span>
+                  <span className="text-body-sm text-on-surface-variant tabular-nums">{Math.round(share)}%</span>
+                  <span className="font-semibold tabular-nums w-28 text-right">{ghs(it.total)}</span>
+                </div>
+                <div className="ml-5 mt-1.5 h-1.5 rounded-full bg-surface-container overflow-hidden">
+                  <div className="h-full rounded-full" style={{ width: `${share}%`, background: it.color }} />
+                </div>
+                {it.note && <p className="ml-5 mt-1 text-[12px] text-on-surface-variant">{it.note}</p>}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 export default function Page() {
   const P = useMemo(periods, []);
   const [period, setPeriod] = useState("academic");
@@ -341,6 +411,7 @@ export default function Page() {
   const [recording, setRecording] = useState(null); // "INCOME" | "EXPENSE"
   const [voiding, setVoiding] = useState(null);
   const [filter, setFilter] = useState("all");
+  const [search, setSearch] = useState("");
   const [shown, setShown] = useState(30);
 
   const range = period === "custom" ? custom : P[period];
@@ -362,15 +433,44 @@ export default function Page() {
   }, [load]);
 
   const rows = useMemo(() => {
-    const all = data?.transactions || [];
-    if (filter === "in") return all.filter((t) => t.kind === "INCOME");
-    if (filter === "out") return all.filter((t) => t.kind === "EXPENSE");
-    if (filter === "manual") return all.filter((t) => t.manual);
+    let all = data?.transactions || [];
+    if (filter === "in") all = all.filter((t) => t.kind === "INCOME");
+    if (filter === "out") all = all.filter((t) => t.kind === "EXPENSE");
+    if (filter === "manual") all = all.filter((t) => t.manual);
+    const q = search.trim().toLowerCase();
+    if (q) all = all.filter((t) => [t.category, t.description, t.reference, t.recordedBy, t.how].some((x) => x && String(x).toLowerCase().includes(q)));
     return all;
-  }, [data, filter]);
+  }, [data, filter, search]);
+
+  // Transactions grouped by month, newest first.
+  const groups = useMemo(() => {
+    const out = [];
+    for (const r of rows.slice(0, shown)) {
+      const key = String(r.date).slice(0, 7);
+      if (!out.length || out[out.length - 1].key !== key) out.push({ key, items: [] });
+      out[out.length - 1].items.push(r);
+    }
+    return out;
+  }, [rows, shown]);
 
   const t = data?.totals;
   const periodLabel = period === "custom" ? `${shortDate(custom.from)} – ${shortDate(custom.to)}` : P[period].label;
+  const incomeItems = data
+    ? SOURCE_KEYS.filter((k) => data.sources[k].total > 0).map((k) => {
+        const s = data.sources[k];
+        return {
+          key: k,
+          label: SOURCES[k].label,
+          color: SOURCES[k].color,
+          total: s.total,
+          note: [s.count > 0 && `${s.count} payment${s.count === 1 ? "" : "s"}`, s.online > 0 && `${ghs(s.online)} online`, s.cash > 0 && `${ghs(s.cash)} cash / bank`]
+            .filter(Boolean)
+            .join(" · "),
+        };
+      })
+    : [];
+  const spendItems = data ? data.spending.filter((s) => s.total > 0).map((s) => ({ ...s, color: "var(--finance-out, #8b8f99)" })) : [];
+  const flow = t ? t.income + t.spending : 0;
 
   return (
     <div className="flex-1 min-w-0 md:ml-64 bg-background min-h-screen px-container-padding-mobile md:px-container-padding-desktop">
@@ -378,8 +478,8 @@ export default function Page() {
         <header className="flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div>
             <h1 className="font-headline-lg-mobile md:font-headline-lg text-headline-lg-mobile md:text-headline-lg text-primary">Finance</h1>
-            <p className="font-body-md text-body-md text-on-surface-variant mt-1 max-w-2xl">
-              Everything the society has received and spent: dues, donations and gifts, offerings, and other money recorded by hand.
+            <p className="font-body-md text-body-md text-on-surface-variant mt-1 max-w-xl">
+              What the society received and spent: dues, gifts, offerings, and money recorded by hand.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -389,20 +489,21 @@ export default function Page() {
             <button type="button" onClick={() => setRecording("EXPENSE")} className="inline-flex items-center gap-2 px-4 py-2.5 border border-primary text-primary rounded-full font-label-md text-label-md">
               <span className="material-symbols-outlined text-[20px]">remove</span> Money out
             </button>
+            <Downloads query={query} />
           </div>
         </header>
 
         {/* Period */}
-        <div className="flex flex-col lg:flex-row lg:items-center gap-3">
-          <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1" role="group" aria-label="Period">
-            {[...Object.entries(P), ["custom", { label: "Custom dates" }]].map(([k, p]) => (
+        <div className="space-y-2">
+          <div className="flex gap-1 overflow-x-auto p-1 -mx-1 rounded-full bg-surface-container-low w-fit max-w-full" role="group" aria-label="Period">
+            {[...Object.entries(P), ["custom", { label: "Custom" }]].map(([k, p]) => (
               <button
                 key={k}
                 type="button"
                 aria-pressed={period === k}
                 onClick={() => setPeriod(k)}
-                className={`shrink-0 px-4 py-2 rounded-full border font-label-md text-label-md transition-colors ${
-                  period === k ? "bg-primary text-on-primary border-primary" : "bg-surface-container-lowest border-outline-variant text-on-surface-variant hover:border-primary/50"
+                className={`shrink-0 px-4 py-1.5 rounded-full font-label-md text-label-md transition-colors ${
+                  period === k ? "bg-primary text-on-primary shadow-sm" : "text-on-surface-variant hover:text-primary"
                 }`}
               >
                 {p.label}
@@ -410,164 +511,183 @@ export default function Page() {
             ))}
           </div>
           {period === "custom" && (
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <input type="date" aria-label="From" className={`${input} w-auto`} value={custom.from} max={custom.to} onChange={(e) => e.target.value && setCustom((c) => ({ ...c, from: e.target.value }))} />
               <span className="text-on-surface-variant">to</span>
               <input type="date" aria-label="To" className={`${input} w-auto`} value={custom.to} min={custom.from} onChange={(e) => e.target.value && setCustom((c) => ({ ...c, to: e.target.value }))} />
             </div>
           )}
-          <div className="lg:ml-auto flex gap-2 self-start">
-            <a href={`/api/admin/finance?${query}${query ? "&" : ""}format=pdf`} className="inline-flex items-center gap-2 px-4 py-2 bg-primary text-on-primary rounded-full font-label-md text-label-md">
-              <span className="material-symbols-outlined text-[20px]">picture_as_pdf</span> PDF report
-            </a>
-            <a href={`/api/admin/finance?${query}${query ? "&" : ""}format=csv`} className="inline-flex items-center gap-2 px-4 py-2 border border-outline-variant text-on-surface-variant rounded-full font-label-md text-label-md">
-              <span className="material-symbols-outlined text-[20px]">download</span> CSV
-            </a>
-          </div>
         </div>
 
         {loadError && <p className="p-4 rounded-lg bg-error-container text-on-error-container">{loadError}</p>}
 
         {data && (
           <div className={`space-y-stack-md transition-opacity ${loading ? "opacity-60" : ""}`} aria-busy={loading}>
-            {/* Headline numbers */}
-            <section className="grid grid-cols-1 sm:grid-cols-3 gap-gutter">
-              {[
-                ["trending_up", "Money in", ghs(t.income), "text-primary"],
-                ["trending_down", "Money out", ghs(t.spending), "text-primary"],
-                [t.net < 0 ? "warning" : "savings", t.net < 0 ? "Shortfall" : "Gained", ghs(Math.abs(t.net)), t.net < 0 ? "text-error" : "text-secondary"],
-              ].map(([icon, label, value, tone]) => (
-                <div key={label} className={`${card} p-stack-md`}>
-                  <div className="flex items-center gap-2 text-on-surface-variant mb-2">
-                    <span className="material-symbols-outlined text-[20px]">{icon}</span>
-                    <span className="font-label-md text-label-md uppercase tracking-wider">{label}</span>
-                  </div>
-                  <p className={`font-headline-md text-headline-md tabular-nums ${tone}`}>{value}</p>
-                  <p className="font-body-sm text-body-sm text-on-surface-variant mt-1">{periodLabel}</p>
+            {/* Summary */}
+            <section className={`${card} p-stack-md`}>
+              <div className="flex flex-col md:flex-row md:items-center gap-6">
+                <div className="md:w-1/3">
+                  <p className="font-label-md text-label-md uppercase tracking-wider text-on-surface-variant">{periodLabel}</p>
+                  <p className={`font-headline-lg-mobile md:font-headline-lg text-headline-lg-mobile md:text-headline-lg tabular-nums mt-1 ${t.net < 0 ? "text-error" : "text-primary"}`}>
+                    {t.net < 0 ? "−" : ""}
+                    {ghs(Math.abs(t.net))}
+                  </p>
+                  <p className="font-body-sm text-body-sm text-on-surface-variant">
+                    {flow === 0 ? "Nothing recorded yet" : t.net < 0 ? "More went out than came in" : "Kept after spending"}
+                  </p>
                 </div>
-              ))}
+                <div className="flex-1 space-y-3">
+                  <div className="grid grid-cols-2 gap-4">
+                    {[
+                      ["south_west", "Money in", t.income, "text-secondary"],
+                      ["north_east", "Money out", t.spending, "text-on-surface-variant"],
+                    ].map(([icon, label, value, tone]) => (
+                      <div key={label}>
+                        <p className="flex items-center gap-1.5 font-label-md text-label-md text-on-surface-variant">
+                          <span className={`material-symbols-outlined text-[18px] ${tone}`}>{icon}</span>
+                          {label}
+                        </p>
+                        <p className="font-headline-sm text-headline-sm tabular-nums text-on-surface">{ghs(value)}</p>
+                      </div>
+                    ))}
+                  </div>
+                  {flow > 0 && (
+                    <div className="flex h-2.5 rounded-full overflow-hidden gap-[2px] bg-surface-container" role="img" aria-label={`Money in ${ghs(t.income)}, money out ${ghs(t.spending)}`}>
+                      <div className="bg-secondary rounded-l-full" style={{ width: `${(t.income / flow) * 100}%` }} />
+                      <div className="bg-outline rounded-r-full" style={{ width: `${(t.spending / flow) * 100}%` }} />
+                    </div>
+                  )}
+                </div>
+              </div>
             </section>
 
-            <div className="grid grid-cols-1 lg:grid-cols-5 gap-gutter items-start">
-              {/* Income by source */}
-              <section className={`${card} lg:col-span-3 overflow-hidden`}>
-                <h2 className="font-headline-sm text-headline-sm text-primary p-stack-md pb-3">Where the money came from</h2>
-                <ul className="divide-y divide-surface-variant">
-                  {SOURCE_KEYS.map((k) => {
-                    const s = data.sources[k];
-                    const share = t.income ? (s.total / t.income) * 100 : 0;
-                    return (
-                      <li key={k} className="px-stack-md py-3">
-                        <div className="flex items-center gap-3">
-                          <span className="w-3 h-3 rounded-sm shrink-0" style={{ background: SOURCES[k].color }} />
-                          <span className="flex-1 font-body-md text-body-md text-on-surface">{SOURCES[k].label}</span>
-                          <span className="font-body-md text-body-md font-semibold tabular-nums">{ghs(s.total)}</span>
-                        </div>
-                        <div className="ml-6 mt-1.5 h-1.5 rounded-full bg-surface-container overflow-hidden">
-                          <div className="h-full rounded-full" style={{ width: `${share}%`, background: SOURCES[k].color }} />
-                        </div>
-                        <p className="ml-6 mt-1 font-body-sm text-body-sm text-on-surface-variant">
-                          {Math.round(share)}% of income
-                          {s.online > 0 && ` · ${ghs(s.online)} online`}
-                          {s.cash > 0 && ` · ${ghs(s.cash)} cash / bank`}
-                          {s.count > 0 && ` · ${s.count} payment${s.count === 1 ? "" : "s"}`}
-                        </p>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </section>
-
-              {/* Spending */}
-              <section className={`${card} lg:col-span-2 overflow-hidden`}>
-                <h2 className="font-headline-sm text-headline-sm text-primary p-stack-md pb-3">Where it went</h2>
-                {data.spending.length === 0 ? (
-                  <p className="px-stack-md pb-stack-md font-body-sm text-body-sm text-on-surface-variant">No spending recorded in this period.</p>
-                ) : (
-                  <ul className="divide-y divide-surface-variant">
-                    {data.spending.map((s) => (
-                      <li key={s.key} className="px-stack-md py-3 flex items-center gap-3 font-body-md text-body-md">
-                        <span className="flex-1 text-on-surface">{s.label}</span>
-                        <span className="tabular-nums font-semibold">{ghs(s.total)}</span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </section>
+            {/* Breakdown */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-gutter items-start">
+              <Breakdown
+                title="Money in"
+                icon="savings"
+                items={incomeItems}
+                total={t.income}
+                empty="Nothing received in this period."
+                action={
+                  <button type="button" onClick={() => setRecording("INCOME")} className="mt-2 font-label-md text-label-md text-secondary hover:underline">
+                    Record an offering or other income
+                  </button>
+                }
+              />
+              <Breakdown
+                title="Money out"
+                icon="shopping_bag"
+                items={spendItems}
+                total={t.spending}
+                empty="No spending recorded in this period."
+                action={
+                  <button type="button" onClick={() => setRecording("EXPENSE")} className="mt-2 font-label-md text-label-md text-secondary hover:underline">
+                    Record spending
+                  </button>
+                }
+              />
             </div>
 
-            <MonthlyChart months={data.months} />
+            {data.months.length > 0 && <MonthlyChart months={data.months} />}
 
             {/* Every transaction */}
             <section className={`${card} overflow-hidden`}>
-              <div className="p-stack-md pb-3 flex flex-wrap items-center justify-between gap-3">
-                <h2 className="font-headline-sm text-headline-sm text-primary">Transactions</h2>
-                <div className="flex gap-2 overflow-x-auto" role="group" aria-label="Show">
-                  {[
-                    ["all", "All"],
-                    ["in", "Money in"],
-                    ["out", "Money out"],
-                    ["manual", "Recorded by hand"],
-                  ].map(([k, l]) => (
-                    <button
-                      key={k}
-                      type="button"
-                      aria-pressed={filter === k}
-                      onClick={() => {
-                        setFilter(k);
+              <div className="p-stack-md pb-3 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <h2 className="font-headline-sm text-headline-sm text-primary">
+                    Transactions <span className="font-body-md text-body-md text-on-surface-variant">({rows.length})</span>
+                  </h2>
+                  <div className="flex gap-1 overflow-x-auto p-1 rounded-full bg-surface-container-low" role="group" aria-label="Show">
+                    {[
+                      ["all", "All"],
+                      ["in", "In"],
+                      ["out", "Out"],
+                      ["manual", "By hand"],
+                    ].map(([k, l]) => (
+                      <button
+                        key={k}
+                        type="button"
+                        aria-pressed={filter === k}
+                        onClick={() => {
+                          setFilter(k);
+                          setShown(30);
+                        }}
+                        className={`shrink-0 px-3 py-1 rounded-full font-label-md text-label-md ${filter === k ? "bg-primary text-on-primary" : "text-on-surface-variant"}`}
+                      >
+                        {l}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                {(data.transactions || []).length > 0 && (
+                  <div className="relative">
+                    <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant text-[20px]">search</span>
+                    <input
+                      type="search"
+                      aria-label="Search transactions"
+                      placeholder="Search by name, description or reference"
+                      className={`${input} pl-10`}
+                      value={search}
+                      onChange={(e) => {
+                        setSearch(e.target.value);
                         setShown(30);
                       }}
-                      className={`shrink-0 px-3 py-1.5 rounded-full border font-label-md text-label-md ${
-                        filter === k ? "bg-primary text-on-primary border-primary" : "border-outline-variant text-on-surface-variant"
-                      }`}
-                    >
-                      {l}
-                    </button>
-                  ))}
-                </div>
+                    />
+                  </div>
+                )}
               </div>
               {rows.length === 0 ? (
-                <p className="px-stack-md pb-stack-md font-body-sm text-body-sm text-on-surface-variant">Nothing here for this period.</p>
+                <p className="px-stack-md pb-stack-md font-body-sm text-body-sm text-on-surface-variant">
+                  {search ? "No transactions match." : "Nothing here for this period."}
+                </p>
               ) : (
-                <ul className="divide-y divide-surface-variant">
-                  {rows.slice(0, shown).map((r) => (
-                    <li key={r.id} className={`px-stack-md py-3 flex items-start gap-3 ${r.voidedAt ? "opacity-60" : ""}`}>
-                      <span
-                        className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${r.kind === "INCOME" ? "bg-secondary/10 text-secondary" : "bg-error/10 text-error"}`}
-                      >
-                        <span className="material-symbols-outlined text-[20px]">{r.kind === "INCOME" ? "south_west" : "north_east"}</span>
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p className={`font-body-md text-body-md text-on-surface ${r.voidedAt ? "line-through" : ""}`}>
-                          <span className="font-semibold">{r.category}</span>
-                          <span className="text-on-surface-variant"> · {r.description}</span>
-                        </p>
-                        <p className="font-body-sm text-body-sm text-on-surface-variant">
-                          {shortDate(r.date)} · {r.how}
-                          {r.recordedBy && ` by ${r.recordedBy}`}
-                          {r.reference && ` · ${r.reference}`}
-                        </p>
-                        {r.voidedAt && <p className="font-body-sm text-body-sm text-error">Void: {r.voidReason}</p>}
-                      </div>
-                      <div className="text-right shrink-0">
-                        <p className={`font-body-md text-body-md font-semibold tabular-nums ${r.kind === "EXPENSE" ? "text-error" : "text-primary"}`}>
-                          {r.kind === "EXPENSE" ? "−" : "+"}
-                          {ghs(r.amount)}
-                        </p>
-                        {!r.manual && (
-                          <a href={`/api/receipts/${r.id}`} className="font-label-md text-[12px] text-on-surface-variant hover:text-primary underline underline-offset-2">
-                            Receipt
-                          </a>
-                        )}
-                        {r.manual && !r.voidedAt && (
-                          <button type="button" onClick={() => setVoiding(r)} className="font-label-md text-[12px] text-on-surface-variant hover:text-error underline underline-offset-2">
-                            Void
-                          </button>
-                        )}
-                      </div>
-                    </li>
-                  ))}
-                </ul>
+                groups.map((g) => (
+                  <div key={g.key}>
+                    <h3 className="sticky top-0 z-[1] bg-surface-container-low px-stack-md py-1.5 font-label-md text-label-md uppercase tracking-wider text-on-surface-variant">
+                      {monthName(g.key, true)}
+                    </h3>
+                    <ul className="divide-y divide-surface-variant">
+                      {g.items.map((r) => (
+                        <li key={r.id} className={`px-stack-md py-3 flex items-start gap-3 ${r.voidedAt ? "opacity-60" : ""}`}>
+                          <span
+                            className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${r.kind === "INCOME" ? "bg-secondary/10 text-secondary" : "bg-surface-container text-on-surface-variant"}`}
+                          >
+                            <span className="material-symbols-outlined text-[20px]">{r.kind === "INCOME" ? "south_west" : "north_east"}</span>
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <p className={`font-body-md text-body-md text-on-surface ${r.voidedAt ? "line-through" : ""}`}>
+                              <span className="font-semibold">{r.category}</span>
+                              {r.description && <span className="text-on-surface-variant"> · {r.description}</span>}
+                            </p>
+                            <p className="font-body-sm text-body-sm text-on-surface-variant">
+                              {shortDate(r.date)} · {r.how}
+                              {r.recordedBy && ` by ${r.recordedBy}`}
+                              {r.reference && ` · ${r.reference}`}
+                            </p>
+                            {r.voidedAt && <p className="font-body-sm text-body-sm text-error">Void: {r.voidReason}</p>}
+                          </div>
+                          <div className="text-right shrink-0">
+                            <p className={`font-body-md text-body-md font-semibold tabular-nums ${r.kind === "EXPENSE" ? "text-on-surface" : "text-secondary"}`}>
+                              {r.kind === "EXPENSE" ? "−" : "+"}
+                              {ghs(r.amount)}
+                            </p>
+                            {!r.manual && (
+                              <a href={`/api/receipts/${r.id}`} className="font-label-md text-[12px] text-on-surface-variant hover:text-primary underline underline-offset-2">
+                                Receipt
+                              </a>
+                            )}
+                            {r.manual && !r.voidedAt && (
+                              <button type="button" onClick={() => setVoiding(r)} className="font-label-md text-[12px] text-on-surface-variant hover:text-error underline underline-offset-2">
+                                Void
+                              </button>
+                            )}
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))
               )}
               {rows.length > shown && (
                 <div className="p-3 border-t border-surface-variant text-center">

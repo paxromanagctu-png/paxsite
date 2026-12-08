@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/authOptions";
-import { getSmsBalance } from "@/lib/arkesel";
+import { getSmsBalance, LOW_SMS_CREDITS } from "@/lib/arkesel";
+import { audienceCounts } from "@/lib/announcementSend";
 
 export async function GET() {
   const session = await getServerSession(authOptions);
@@ -9,13 +10,22 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
   }
 
-  const { balance, error } = await getSmsBalance();
-  const threshold = Number(process.env.ARKESEL_LOW_BALANCE_THRESHOLD || 20);
+  const [{ balance, mainBalance, error }, counts] = await Promise.all([
+    getSmsBalance().catch(() => ({ balance: null, mainBalance: null, error: true })),
+    audienceCounts(),
+  ]);
+  const recipients = counts.sms.STUDENTS;
+  const threshold = LOW_SMS_CREDITS();
 
   return NextResponse.json({
-    balance,
+    balance, // SMS credits left
+    mainBalance, // GHS
     threshold,
     isLow: balance !== null ? balance < threshold : false,
     checkFailed: Boolean(error),
+    configured: Boolean(process.env.ARKESEL_API_KEY),
+    recipients, // students with a phone number
+    counts, // { email: {STUDENTS, EXCO, NEWSLETTER}, sms: {STUDENTS, EXCO} }
+    checkedAt: new Date().toISOString(),
   });
 }

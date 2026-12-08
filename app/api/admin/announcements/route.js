@@ -5,6 +5,7 @@ import { authOptions } from "@/lib/authOptions";
 import { prisma } from "@/lib/prisma";
 import { getPageContent } from "@/lib/content/getPageContent";
 import { logActivity } from "@/lib/activity";
+import { LINKS, syncLinks } from "@/lib/shortLink";
 import { announcementInput } from "@/lib/announcementInput";
 
 export async function GET() {
@@ -17,7 +18,13 @@ export async function GET() {
     orderBy: { createdAt: "desc" },
     include: {
       author: { select: { name: true } },
+      ...LINKS,
       messageLogs: { orderBy: { sentAt: "desc" } },
+      // What's still to go out, and scheduled sends that failed or went out in the last week.
+      scheduled: {
+        where: { OR: [{ status: { in: ["PENDING", "SENDING"] } }, { status: { in: ["FAILED", "SENT"] }, sentAt: { gte: new Date(Date.now() - 7 * 86400000) } }] },
+        orderBy: { sendAt: "asc" },
+      },
     },
   });
 
@@ -32,10 +39,12 @@ export async function POST(request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
   }
 
-  const { data, error } = announcementInput(await request.json().catch(() => null));
+  const { data, links, error } = announcementInput(await request.json().catch(() => null));
   if (error) return NextResponse.json({ error }, { status: 400 });
 
-  const announcement = await prisma.announcement.create({ data: { ...data, createdBy: session.user.id } });
+  const created = await prisma.announcement.create({ data: { ...data, createdBy: session.user.id } });
+  if (links?.length) await syncLinks(created.id, links);
+  const announcement = await prisma.announcement.findUnique({ where: { id: created.id }, include: LINKS });
 
   revalidatePath("/announcements");
   revalidatePath("/");

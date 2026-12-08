@@ -89,6 +89,15 @@ export default function AnnouncementsFeed({ announcements, labels }) {
               <div className="pl-3">
                 <h2 className="font-headline-sm text-headline-sm text-primary mb-2 group-hover:text-secondary transition-colors duration-200">{a.title}</h2>
                 <p className="font-body-md text-body-md text-on-surface-variant whitespace-pre-wrap">{a.body}</p>
+                {a.links?.length > 0 && (
+                  <div className="mt-3 flex flex-wrap gap-4">
+                    {a.links.map((l) => (
+                      <a key={l.url} href={l.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-label-md text-label-md text-secondary hover:underline">
+                        {l.label || "Open the link"} <span className="material-symbols-outlined text-[18px]">open_in_new</span>
+                      </a>
+                    ))}
+                  </div>
+                )}
               </div>
             </article>
           ))
