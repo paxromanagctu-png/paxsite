@@ -100,7 +100,7 @@ export default function AlbumList({ data, onOpen, reload }) {
                 <div className="relative h-44 bg-surface-variant flex items-center justify-center">
                   {album.cover ? (
                     album.cover.resourceType === "video" ? (
-                      <video src={album.cover.src} className="w-full h-full object-cover" muted />
+                      <video preload="metadata" src={album.cover.src} className="w-full h-full object-cover" muted />
                     ) : (
                       <img src={thumb(album.cover.src, 480)} alt="" loading="lazy" className="w-full h-full object-cover" />
                     )

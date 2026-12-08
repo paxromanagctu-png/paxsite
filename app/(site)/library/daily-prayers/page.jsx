@@ -94,6 +94,8 @@ export default async function Page() {
               {celebration.image && (
                 <div className="sm:w-40 h-40 sm:h-auto shrink-0 relative">
                   <img
+                    loading="lazy"
+                    decoding="async"
                     src={celebration.image}
                     alt={celebration.name}
                     className="w-full h-full object-cover"

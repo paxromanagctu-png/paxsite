@@ -40,7 +40,7 @@ export default function LibraryView({ content: c }) {
             <p className="font-body-lg text-body-lg text-on-surface-variant max-w-xl whitespace-pre-line">{c["library.hero.body"]}</p>
           </div>
           <div className="relative h-56 md:h-80 rounded-2xl bg-primary overflow-hidden flex items-center justify-center shadow-[0px_10px_30px_rgba(26,43,76,0.15)]">
-            <img src={deliveryUrl(c["library.hero.image"])} alt="" className="absolute inset-0 w-full h-full object-cover" />
+            <img fetchPriority="high" src={deliveryUrl(c["library.hero.image"])} alt="" className="absolute inset-0 w-full h-full object-cover" />
             <span className="material-symbols-outlined relative z-10 text-[140px] text-secondary/40" style={{ fontVariationSettings: "'FILL' 1" }}>
               auto_stories
             </span>
@@ -137,7 +137,7 @@ export default function LibraryView({ content: c }) {
           <div className="bg-surface-container-lowest rounded-xl shadow-[0px_10px_30px_rgba(26,43,76,0.12)] overflow-hidden flex flex-col md:flex-row items-stretch">
             <div className="w-full md:w-2/5 min-h-[300px] relative bg-primary flex items-center justify-center">
               {c["library.featured.image"] ? (
-                <img className="absolute inset-0 w-full h-full object-cover" alt={c["library.featured.title"]} src={deliveryUrl(c["library.featured.image"])} />
+                <img loading="lazy" decoding="async" className="absolute inset-0 w-full h-full object-cover" alt={c["library.featured.title"]} src={deliveryUrl(c["library.featured.image"])} />
               ) : (
                 <span className="material-symbols-outlined text-[120px] text-secondary-fixed/60" style={{ fontVariationSettings: "'FILL' 1" }}>
                   menu_book

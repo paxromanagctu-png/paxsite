@@ -111,13 +111,14 @@ export default function GalleryAlbums({ albums = [], photos = [], categories = [
               >
                 <button type="button" onClick={() => setSelected(album)} className="relative h-48 w-full overflow-hidden text-left bg-surface-variant">
                   {album.cover?.resourceType === "video" ? (
-                    <video src={album.cover.src} className="w-full h-full object-cover" muted />
+                    <video preload="metadata" src={album.cover.src} className="w-full h-full object-cover" muted />
                   ) : (
                     album.cover && (
                       <img
                         src={album.cover.src}
                         alt={album.name}
                         loading="lazy"
+                        decoding="async"
                         className="w-full h-full object-cover transform group-hover:scale-105 transition-transform duration-500"
                       />
                     )
@@ -184,13 +185,14 @@ export default function GalleryAlbums({ albums = [], photos = [], categories = [
             className="masonry-item relative group rounded-xl overflow-hidden shadow-[0px_4px_20px_rgba(26,43,76,0.06)] text-left cursor-zoom-in"
           >
             {item.resourceType === "video" ? (
-              <video src={item.src} className="w-full h-auto object-cover" muted controlsList="nodownload" />
+              <video preload="metadata" src={item.src} className="w-full h-auto object-cover" muted controlsList="nodownload" />
             ) : (
               <img
                 className="w-full h-auto object-cover transform group-hover:scale-105 transition-transform duration-500"
                 alt={item.caption || selected.name}
                 src={item.src}
                 loading="lazy"
+                decoding="async"
                 draggable={false}
               />
             )}
@@ -204,7 +206,7 @@ export default function GalleryAlbums({ albums = [], photos = [], categories = [
       </div>
 
       {lightboxItem && (
-        <div className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-4 md:p-10" onClick={() => setLightboxIndex(null)}>
+        <div className="dialog-backdrop fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-4 md:p-10" onClick={() => setLightboxIndex(null)}>
           <button
             type="button"
             onClick={() => setLightboxIndex(null)}
@@ -242,7 +244,7 @@ export default function GalleryAlbums({ albums = [], photos = [], categories = [
 
           <div className="max-w-[90vw] max-h-[85vh] flex flex-col items-center" onClick={(e) => e.stopPropagation()} onContextMenu={(e) => e.preventDefault()}>
             {lightboxItem.resourceType === "video" ? (
-              <video src={lightboxItem.src} className="max-w-full max-h-[80vh] rounded-lg" controls controlsList="nodownload" autoPlay />
+              <video preload="metadata" src={lightboxItem.src} className="max-w-full max-h-[80vh] rounded-lg" controls controlsList="nodownload" autoPlay />
             ) : (
               <img src={lightboxItem.src} alt={lightboxItem.caption || selected.name} className="max-w-full max-h-[80vh] object-contain rounded-lg select-none" draggable={false} />
             )}

@@ -27,7 +27,7 @@ export default function RecordDialog({ open, title, onClose, dirty, error, previ
 
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-[60] bg-black/40 flex items-stretch md:items-center justify-center md:p-6" onMouseDown={(e) => e.target === e.currentTarget && close()}>
+    <div className="dialog-backdrop fixed inset-0 z-[60] bg-black/40 flex items-stretch md:items-center justify-center md:p-6" onMouseDown={(e) => e.target === e.currentTarget && close()}>
       <div
         ref={ref}
         tabIndex={-1}

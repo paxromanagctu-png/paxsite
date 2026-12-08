@@ -5,6 +5,7 @@
 import { useState } from "react";
 import GalleryUploader from "@/components/gallery-admin/GalleryUploader";
 import { galleryApi, thumb } from "@/components/gallery-admin/api";
+import { leave } from "@/lib/leave";
 
 export default function PhotoLibrary({ data, reload }) {
   const [uploading, setUploading] = useState(false);
@@ -12,9 +13,13 @@ export default function PhotoLibrary({ data, reload }) {
   const [editing, setEditing] = useState(null); // { id, value }
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
+  // Optimistic changes shown before the server answers (cleared when it does).
+  const [gone, setGone] = useState(() => new Set()); // photos being deleted
+  const [captions, setCaptions] = useState({}); // id -> caption being saved
 
+  const photos = data.photos.filter((p) => !gone.has(p.id)).map((p) => (p.id in captions ? { ...p, caption: captions[p.id] } : p));
   const albumName = Object.fromEntries(data.albums.map((a) => [a.id, a.name]));
-  const shown = data.photos.filter((p) => (filter === "all" ? true : filter === "none" ? p.albumIds.length === 0 : p.albumIds.includes(filter)));
+  const shown = photos.filter((p) => (filter === "all" ? true : filter === "none" ? p.albumIds.length === 0 : p.albumIds.includes(filter)));
 
   async function run(label, fn) {
     setBusy(label);
@@ -31,8 +36,13 @@ export default function PhotoLibrary({ data, reload }) {
     }
   }
 
+  // Optimistic: the new caption shows at once; on failure the old one comes back.
   async function saveCaption() {
-    if (await run("Saving caption…", () => galleryApi(`/photos/${editing.id}`, { method: "PATCH", body: { caption: editing.value } }))) setEditing(null);
+    const { id, value } = editing;
+    setCaptions((c) => ({ ...c, [id]: value }));
+    setEditing(null);
+    if (!(await run("", () => galleryApi(`/photos/${id}`, { method: "PATCH", body: { caption: value } })))) setEditing({ id, value });
+    setCaptions(({ [id]: _, ...rest }) => rest);
   }
 
   function remove(p) {
@@ -41,7 +51,15 @@ export default function PhotoLibrary({ data, reload }) {
       inAlbums ? `It will disappear from: ${inAlbums}.\n` : ""
     }The file is removed from Cloudinary and cannot be recovered.\n\nTo only take it out of an album, open that album instead.`;
     if (!confirm(msg)) return;
-    run("Deleting…", () => galleryApi(`/photos/${p.id}`, { method: "DELETE" }));
+    // Optimistic: hidden at once; shown again if the delete fails.
+    const hidden = leave(p.id, () => setGone((g) => new Set(g).add(p.id)));
+    Promise.all([run("", () => galleryApi(`/photos/${p.id}`, { method: "DELETE" })), hidden]).then(() =>
+      setGone((g) => {
+        const next = new Set(g);
+        next.delete(p.id);
+        return next;
+      }),
+    );
   }
 
   return (
@@ -59,8 +77,8 @@ export default function PhotoLibrary({ data, reload }) {
           Show
         </label>
         <select id="library-filter" value={filter} onChange={(e) => setFilter(e.target.value)} className="rounded-lg border border-outline-variant bg-surface px-2 py-1.5 text-body-sm">
-          <option value="all">All photos ({data.photos.length})</option>
-          <option value="none">Not in any album ({data.photos.filter((p) => p.albumIds.length === 0).length})</option>
+          <option value="all">All photos ({photos.length})</option>
+          <option value="none">Not in any album ({photos.filter((p) => p.albumIds.length === 0).length})</option>
           {data.albums.map((a) => (
             <option key={a.id} value={a.id}>
               In “{a.name}”
@@ -90,9 +108,9 @@ export default function PhotoLibrary({ data, reload }) {
       ) : (
         <ul className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
           {shown.map((p) => (
-            <li key={p.id} className="rounded-xl overflow-hidden border border-surface-container bg-surface-container-lowest flex flex-col">
+            <li key={p.id} data-leave={p.id} className="rounded-xl overflow-hidden border border-surface-container bg-surface-container-lowest flex flex-col">
               {p.resourceType === "video" ? (
-                <video src={p.src} className="w-full h-40 object-cover" muted />
+                <video preload="metadata" src={p.src} className="w-full h-40 object-cover" muted />
               ) : (
                 <img src={thumb(p.src, 400)} alt={p.caption || ""} loading="lazy" className="w-full h-40 object-cover" />
               )}

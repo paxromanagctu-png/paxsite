@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin, readJson, audit } from "@/lib/records";
-import { getRates, periodLabel } from "@/lib/dues";
+import { getRates, periodLabel, clearDuesCache } from "@/lib/dues";
 import { readPeriod } from "@/lib/duesPeriodInput";
 
 // Add a dues period: { name, amount (per month), startsOn: "YYYY-MM", endsOn: "YYYY-MM" }.
@@ -20,12 +20,13 @@ export async function POST(request) {
   // Periods set before the last month existed run on until the next one: end them here.
   const open = rates.filter((r) => !r.endsOn && r.startsOn < data.startsOn);
   const rate = await prisma.$transaction(async (tx) => {
-    for (const r of open) {
+    if (open.length) {
       const end = new Date(Date.UTC(data.startsOn.getUTCFullYear(), data.startsOn.getUTCMonth() - 1, 1));
-      await tx.duesRate.update({ where: { id: r.id }, data: { endsOn: end } });
+      await tx.duesRate.updateMany({ where: { id: { in: open.map((r) => r.id) } }, data: { endsOn: end } });
     }
     return tx.duesRate.create({ data });
   });
+  clearDuesCache();
   await audit(session, "UPDATED_DUES", `Added dues period ${periodLabel(data)}: GHS ${data.amount} a month`);
   return NextResponse.json({ rate: { ...rate, amount: Number(rate.amount) } });
 }

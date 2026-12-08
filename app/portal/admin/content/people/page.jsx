@@ -9,6 +9,7 @@ import ExecutiveCard from "@/components/content-views/parts/ExecutiveCard";
 import PersonCard from "@/components/content-views/parts/PersonCard";
 import { PERSON_FIELDS, PERSON_GROUPS, compareTerms, editorFields, validateRecord } from "@/lib/content/recordSpecs";
 import { thumbnailUrl } from "@/lib/content/images";
+import { leave } from "@/lib/leave";
 
 const GROUP_KEYS = Object.keys(PERSON_GROUPS);
 const pick = (p) => ({ group: p.group, name: p.name || "", role: p.role || "", term: p.term || "", bio: p.bio || "", photoUrl: p.photoUrl || "" });
@@ -110,8 +111,10 @@ export default function Page() {
   async function remove(person) {
     if (!confirm(`Remove ${person.name} (${person.role}) from ${PERSON_GROUPS[person.group].where}?`)) return;
     setListError("");
-    const res = await fetch(`/api/admin/people/${person.id}`, { method: "DELETE" });
-    if (!res.ok) setListError((await res.json().catch(() => ({}))).error || "Couldn't remove. Please try again.");
+    const gone = leave(person.id, () => setPeople((all) => all.filter((p) => p.id !== person.id))); // optimistic; load() restores it on failure
+    const res = await fetch(`/api/admin/people/${person.id}`, { method: "DELETE" }).catch(() => null);
+    await gone;
+    if (!res?.ok) setListError((await res?.json().catch(() => ({})))?.error || "Couldn't remove. Please try again.");
     load();
   }
 
@@ -199,9 +202,9 @@ export default function Page() {
                 )}
                 <ol className="space-y-2">
                   {list.map((p, i) => (
-                    <li key={p.id} className="bg-surface-container-lowest border border-surface-variant rounded-xl p-3 flex items-center gap-3">
+                    <li key={p.id} data-leave={p.id} className="bg-surface-container-lowest border border-surface-variant rounded-xl p-3 flex items-center gap-3">
                       <div className="w-12 h-12 rounded-full overflow-hidden bg-surface-variant shrink-0 flex items-center justify-center">
-                        {p.photoUrl ? <img src={thumbnailUrl(p.photoUrl, 96)} alt="" className="w-full h-full object-cover" /> : <span className="material-symbols-outlined text-outline">person</span>}
+                        {p.photoUrl ? <img loading="lazy" decoding="async" src={thumbnailUrl(p.photoUrl, 96)} alt="" className="w-full h-full object-cover" /> : <span className="material-symbols-outlined text-outline">person</span>}
                       </div>
                       <button type="button" onClick={() => open(p)} className="flex-1 min-w-0 text-left">
                         <span className="block font-body-md text-body-md text-primary font-semibold truncate">{p.name}</span>

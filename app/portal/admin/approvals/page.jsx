@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { leave } from "@/lib/leave";
 
 const POLL_INTERVAL_MS = 15000;
 
@@ -8,10 +9,13 @@ export default function Page() {
   const [members, setMembers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [actioningId, setActioningId] = useState(null);
   const [cardErrors, setCardErrors] = useState({});
   const [lastUpdated, setLastUpdated] = useState(null);
   const [query, setQuery] = useState("");
+  const [notices, setNotices] = useState([]); // results shown after a card has left the list
+  // People being approved/rejected right now: hidden even if a background refresh
+  // still lists them, so a card never pops back while its request is on the way.
+  const inFlight = useRef(new Set());
 
   // silent=true skips the full-page loading state — used for background polling
   const fetchMembers = useCallback(async (silent = false) => {
@@ -27,7 +31,7 @@ export default function Page() {
       }
 
       const data = await res.json();
-      setMembers(data.pendingUsers || []);
+      setMembers((data.pendingUsers || []).filter((m) => !inFlight.current.has(m.id)));
       setLastUpdated(new Date());
     } catch (error) {
       console.error("Failed loading approvals:", error);
@@ -43,8 +47,15 @@ export default function Page() {
     return () => clearInterval(interval);
   }, [fetchMembers]);
 
+  // Optimistic: the card leaves the list at once; if the server refuses, it comes
+  // back in the same place with the reason.
   async function handleAction(id, action) {
-    setActioningId(id);
+    const index = members.findIndex((m) => m.id === id);
+    const member = members[index];
+    if (!member) return;
+    const done = action === "approve" ? "Approved" : "Rejected";
+    inFlight.current.add(id);
+    const gone = leave(id, () => setMembers((list) => list.filter((m) => m.id !== id)));
     setCardErrors((prev) => ({ ...prev, [id]: null }));
 
     try {
@@ -53,32 +64,18 @@ export default function Page() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action }),
       });
-
-      if (!res.ok) {
-        const body = await res.json().catch(() => ({}));
-        throw new Error(body.error || `Request failed (${res.status})`);
-      }
-
-      const data = await res.json();
-
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
       if (!data.emailSent) {
-        setCardErrors((prev) => ({
-          ...prev,
-          [id]: `${action === "approve" ? "Approved" : "Rejected"}, but the email couldn't be sent. You may want to notify them manually.`,
-        }));
-        await fetchMembers(true);
-        return;
+        setNotices((n) => [...n, { id, text: `${done} ${member.name}, but the email couldn't be sent. You may want to tell them yourself.` }]);
       }
-
-      await fetchMembers(true);
     } catch (error) {
       console.error("Approval action failed:", error);
-      setCardErrors((prev) => ({
-        ...prev,
-        [id]: error.message || "Something went wrong. Please try again.",
-      }));
+      await gone;
+      setMembers((list) => (list.some((m) => m.id === id) ? list : [...list.slice(0, index), member, ...list.slice(index)]));
+      setCardErrors((prev) => ({ ...prev, [id]: error.message || "Something went wrong. Please try again." }));
     } finally {
-      setActioningId(null);
+      inFlight.current.delete(id);
     }
   }
 
@@ -122,6 +119,20 @@ export default function Page() {
         </div>
       </div>
 
+      {notices.length > 0 && (
+        <ul className="mb-stack-md space-y-2 max-w-xl" aria-live="polite">
+          {notices.map((n) => (
+            <li key={n.id} className="flex items-start gap-2 rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 font-body-sm text-body-sm text-on-surface">
+              <span className="material-symbols-outlined text-[18px] text-secondary">info</span>
+              <span className="flex-1">{n.text}</span>
+              <button onClick={() => setNotices((all) => all.filter((x) => x.id !== n.id))} className="text-on-surface-variant hover:text-primary" aria-label="Dismiss">
+                <span className="material-symbols-outlined text-[18px]">close</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
       {/* Search */}
       <div className="mb-stack-md flex gap-3 max-w-xl">
         <div className="relative flex-1">
@@ -147,7 +158,7 @@ export default function Page() {
           <p className="text-on-surface-variant">No registrations match “{query}”.</p>
         ) : (
           shown.map((member) => (
-            <div key={member.id} className="bg-surface-container-lowest rounded-xl p-6 soft-shadow flex flex-col border border-surface-variant">
+            <div key={member.id} data-leave={member.id} className="bg-surface-container-lowest rounded-xl p-6 soft-shadow flex flex-col border border-surface-variant">
               <div className="flex items-center gap-4 mb-4">
                 <div className="w-12 h-12 rounded-full bg-primary-fixed-dim/20 flex items-center justify-center text-primary font-headline-sm">
                   {member.name
@@ -204,18 +215,16 @@ export default function Page() {
               <div className="flex gap-3">
                 <button
                   onClick={() => handleAction(member.id, "approve")}
-                  disabled={actioningId === member.id}
                   className="flex-1 py-2.5 bg-primary text-on-primary rounded-full font-label-md text-label-md hover:bg-secondary/90 transition-colors disabled:opacity-50"
                 >
-                  {actioningId === member.id ? "Working..." : "Approve"}
+                  Approve
                 </button>
 
                 <button
                   onClick={() => handleAction(member.id, "reject")}
-                  disabled={actioningId === member.id}
                   className="flex-1 py-2.5 border border-outline-variant text-primary rounded-full font-label-md text-label-md hover:bg-surface-container transition-colors disabled:opacity-50"
                 >
-                  {actioningId === member.id ? "Working..." : "Decline"}
+                  Decline
                 </button>
               </div>
             </div>

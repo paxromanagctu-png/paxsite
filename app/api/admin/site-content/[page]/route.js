@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
+import { contentTag } from "@/lib/content/getPageContent";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/authOptions";
 import { prisma } from "@/lib/prisma";
@@ -86,6 +87,7 @@ export async function PUT(request, { params }) {
     }),
   ]);
 
+  revalidateTag(contentTag(page)); // portal pages and emails read the cached text
   // Sitewide text (e.g. footer) sets `sitewide: true` and refreshes every page.
   revalidatePath(definition.path, definition.sitewide ? "layout" : "page");
   for (const extra of definition.extraPaths || []) revalidatePath(extra);

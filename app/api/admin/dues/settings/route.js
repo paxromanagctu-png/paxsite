@@ -29,12 +29,14 @@ export async function PUT(request) {
       where: { role: "STUDENT", status: "APPROVED", enrolledAt: { not: null } },
       select: { id: true, enrolledAt: true, membershipEndsAt: true },
     });
-    for (const m of members) {
-      const followsRule = !m.membershipEndsAt || m.membershipEndsAt.getTime() === membershipEnd(m.enrolledAt, before.membershipMonths).getTime();
-      if (!followsRule) continue;
-      await prisma.user.update({ where: { id: m.id }, data: { membershipEndsAt: membershipEnd(m.enrolledAt, months), reminderStage: 0 } });
-      moved++;
-    }
+    // One batch for every member who follows the rule, not one round trip each.
+    const follow = members.filter(
+      (m) => !m.membershipEndsAt || m.membershipEndsAt.getTime() === membershipEnd(m.enrolledAt, before.membershipMonths).getTime(),
+    );
+    await prisma.$transaction(
+      follow.map((m) => prisma.user.update({ where: { id: m.id }, data: { membershipEndsAt: membershipEnd(m.enrolledAt, months), reminderStage: 0 } })),
+    );
+    moved = follow.length;
   }
 
   await audit(session, "UPDATED_DUES", `Membership rules: ${months} months, reminders ${reminderDays.join(" & ")} days before${moved ? ` (${moved} end dates updated)` : ""}`);

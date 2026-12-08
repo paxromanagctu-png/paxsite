@@ -46,6 +46,8 @@ model User {
 
   scheduledSends ScheduledSend[] @relation("ScheduledSendCreator")
 
+  @@index([status, createdAt]) // Member Approvals, dashboard: waiting, oldest first
+  @@index([role, status, membershipEndsAt]) // members list, daily membership check, dashboard
   @@map("users")
 }
 
@@ -90,6 +92,8 @@ model Payment {
   patron            Patron?
   user              User?         @relation(fields: [userId], references: [id])
 
+  @@index([status, createdAt]) // payments lists and monthly totals
+  @@index([userId, status]) // a member's own payments and dues
   @@map("payments")
 }
 
@@ -111,6 +115,7 @@ model Announcement {
   scheduled   ScheduledSend[]
   links       AnnouncementLink[]
 
+  @@index([status, createdAt]) // published lists on the site and portal
   @@map("announcements")
 }
 
@@ -152,6 +157,7 @@ model ScheduledSend {
   createdBy      User           @relation("ScheduledSendCreator", fields: [createdById], references: [id])
 
   @@index([status, sendAt])
+  @@index([announcementId])
   @@map("scheduled_sends")
 }
 
@@ -176,6 +182,8 @@ model MessageLog {
   announcement   Announcement   @relation(fields: [announcementId], references: [id])
   sentBy         User           @relation(fields: [sentById], references: [id])
 
+  @@index([announcementId])
+  @@index([sentAt]) // recently sent
   @@map("message_logs")
 }
 
@@ -200,6 +208,7 @@ model HistoryEntry {
   status      HistoryStatus @default(PENDING)
   createdAt   DateTime      @default(now())
 
+  @@index([status, year])
   @@map("history_entries")
 }
 
@@ -224,6 +233,8 @@ model AuditLog {
 
   @@index([timestamp])
   @@index([action, timestamp])
+  @@index([actorId, timestamp]) // Activity Log filtered by person
+  @@index([target(ops: raw("gin_trgm_ops"))], type: Gin, map: "audit_logs_target_trgm_idx") // Activity Log search (contains)
   @@map("audit_logs")
 }
 
@@ -232,6 +243,8 @@ model NewsletterSubscriber {
   email     String   @unique
   createdAt DateTime @default(now())
 
+  @@index([email(ops: raw("gin_trgm_ops"))], type: Gin, map: "newsletter_email_trgm_idx") // admin search (contains)
+  @@index([createdAt])
   @@map("newsletter_subscribers")
 }
 
@@ -325,6 +338,7 @@ model GalleryPhoto {
   albums       GalleryAlbumPhoto[]
   coverOf      GalleryAlbum[]      @relation("AlbumCover")
 
+  @@index([createdAt])
   @@map("gallery_photos")
 }
 
@@ -352,6 +366,7 @@ model GalleryAlbumPhoto {
   photo    GalleryPhoto @relation(fields: [photoId], references: [id], onDelete: Cascade)
 
   @@id([albumId, photoId])
+  @@index([photoId])
   @@map("gallery_album_photos")
 }
 

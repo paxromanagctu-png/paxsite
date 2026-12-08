@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { announcementEmail, EMAIL_DESIGNS } from "@/lib/emailTemplates";
 import NewsletterSubscribers from "@/components/NewsletterSubscribers";
 import { AUDIENCE, estimateSmsSegments, groupLabel, groupsFor, MAX_EXTRA, parseExtras, PEOPLE, smsLink, smsMessage, websiteAudience } from "@/lib/smsUtils";
+import { leave } from "@/lib/leave";
 
 // A new message. It is stored as an announcement: `body` is the one text, used for the
 // email and the SMS alike (an SMS starts with the title).
@@ -112,6 +113,7 @@ function AnnouncementsAdmin() {
   const [balance, setBalance] = useState(null);
   const [composing, setComposing] = useState(false);
   const [sendMessage, setSendMessage] = useState({});
+  const [listError, setListError] = useState("");
   const [sending, setSending] = useState(null); // the announcement whose Send window is open
 
   async function fetchAnnouncements() {
@@ -153,9 +155,15 @@ function AnnouncementsAdmin() {
 
   async function cancelScheduled(a, job) {
     if (!confirm(`Cancel the ${job.channel === "EMAIL" ? "email" : "SMS"} set for ${fmtWhen(job.sendAt)}?`)) return;
-    const res = await fetch(`/api/admin/announcements/${a.id}/scheduled/${job.id}`, { method: "DELETE" });
-    const data = await res.json().catch(() => ({}));
-    setSendMessage((prev) => ({ ...prev, [a.id]: res.ok ? "Scheduled send cancelled." : data.error }));
+    // Optimistic: the scheduled row disappears at once; the refresh brings it back if the cancel failed.
+    const gone = leave(job.id, () => setAnnouncements((list) => list.map((x) => (x.id === a.id ? { ...x, scheduled: (x.scheduled || []).filter((j) => j.id !== job.id) } : x))));
+    setSendMessage((prev) => ({ ...prev, [a.id]: "Scheduled send cancelled." }));
+    const res = await fetch(`/api/admin/announcements/${a.id}/scheduled/${job.id}`, { method: "DELETE" }).catch(() => null);
+    await gone;
+    if (!res?.ok) {
+      const data = await res?.json().catch(() => ({}));
+      setSendMessage((prev) => ({ ...prev, [a.id]: data?.error || "Couldn't cancel it. Please try again." }));
+    }
     fetchAnnouncements();
   }
 
@@ -174,12 +182,19 @@ function AnnouncementsAdmin() {
 
   async function handleDelete(id) {
     if (!confirm("Delete this announcement? This also removes its send history.")) return;
-    await fetch(`/api/admin/announcements/${id}`, { method: "DELETE" });
-    fetchAnnouncements();
+    setListError("");
+    const gone = leave(id, () => setAnnouncements((list) => list.filter((a) => a.id !== id))); // optimistic
+    const res = await fetch(`/api/admin/announcements/${id}`, { method: "DELETE" }).catch(() => null);
+    await gone;
+    if (!res?.ok) setListError("Couldn't delete that announcement. Please try again.");
+    fetchAnnouncements(); // restores it if the delete failed
   }
 
   return (
     <div className="flex-1 ml-0 md:ml-64 h-screen overflow-y-auto bg-background p-container-padding-mobile md:p-container-padding-desktop">
+      {listError && (
+        <p className="mb-stack-md text-error font-body-sm text-body-sm" role="alert">{listError}</p>
+      )}
       {balance?.isLow && (
         <div className="mb-stack-md p-4 rounded-lg bg-error-container text-on-error-container flex items-center gap-3">
           <span className="material-symbols-outlined">warning</span>
@@ -268,7 +283,7 @@ function AnnouncementsAdmin() {
           <p className="text-on-surface-variant">No announcements yet.</p>
         ) : (
           announcements.map((a) => (
-            <div key={a.id} className="bg-surface-container-lowest rounded-xl border border-surface-variant soft-shadow p-5">
+            <div key={a.id} data-leave={a.id} className="bg-surface-container-lowest rounded-xl border border-surface-variant soft-shadow p-5">
               <div className="flex flex-col md:flex-row md:items-start justify-between gap-3">
                 <div className="flex-1">
                   <div className="flex items-center gap-2 mb-1 flex-wrap">
@@ -315,7 +330,7 @@ function AnnouncementsAdmin() {
                   {a.scheduled?.length > 0 && (
                     <ul className="mt-3 space-y-1">
                       {a.scheduled.map((job) => (
-                        <li key={job.id} className="flex flex-wrap items-center gap-x-2 text-label-md text-on-surface-variant">
+                        <li key={job.id} data-leave={job.id} className="flex flex-wrap items-center gap-x-2 text-label-md text-on-surface-variant">
                           <span className="material-symbols-outlined text-[18px]">{job.status === "FAILED" ? "error" : job.status === "SENT" ? "check_circle" : "schedule_send"}</span>
                           <span className={job.status === "FAILED" ? "text-error" : ""}>
                             {scheduledWho(job)}
@@ -1064,7 +1079,7 @@ function SendDialog({ announcement: a, balance, emailPreview, onClose, onDone })
 
   const box = "rounded-xl border border-outline-variant p-4 space-y-2";
   return (
-    <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="dialog-backdrop fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <form
         onSubmit={submit}
         role="dialog"

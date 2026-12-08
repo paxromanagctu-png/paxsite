@@ -82,7 +82,7 @@ export default function ImageField({ field, value, error, onChange, autoImages }
           <ul className="grid grid-cols-3 gap-2">
             {list.map((url, i) => (
               <li key={url} className="relative rounded-md overflow-hidden bg-surface-container aspect-square">
-                <img src={thumbnailUrl(url, 200)} alt={`Photo ${i + 1}`} className={`w-full h-full object-cover ${isAuto ? "opacity-80" : ""}`} />
+                <img loading="lazy" decoding="async" src={thumbnailUrl(url, 200)} alt={`Photo ${i + 1}`} className={`w-full h-full object-cover ${isAuto ? "opacity-80" : ""}`} />
                 <span className="absolute top-1 left-1 min-w-5 h-5 px-1 rounded-full bg-primary/85 text-on-primary text-[11px] font-bold flex items-center justify-center">
                   {i + 1}
                 </span>

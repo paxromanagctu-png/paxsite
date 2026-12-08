@@ -123,9 +123,91 @@ body {
 .page-enter {
   animation: page-enter 0.25s ease-out both;
 }
+/* ---- Motion (components/MotionEffects.jsx adds the classes) ------------------
+   Everything here is off for people who ask their device for less motion. */
+
+/* Portal pages: each page fades in as you move between them. */
+.portal-shell > :not(nav) {
+  animation: page-enter 0.25s ease-out both;
+}
+
+/* Public site: sections below the fold rise in as they scroll into view, and
+   cards in a grid follow one after another. Only elements that start off-screen
+   get .reveal, so nothing visible on load ever blinks. */
+.reveal {
+  opacity: 0;
+  transform: translateY(24px);
+  transition: opacity 0.6s ease-out, transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.reveal.reveal-in {
+  opacity: 1;
+  transform: none;
+}
+.reveal .grid > * {
+  opacity: 0;
+  transform: translateY(16px);
+  transition: opacity 0.5s ease-out, transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.reveal.reveal-in .grid > * {
+  opacity: 1;
+  transform: none;
+}
+.reveal.reveal-in .grid > :nth-child(2) { transition-delay: 0.07s; }
+.reveal.reveal-in .grid > :nth-child(3) { transition-delay: 0.14s; }
+.reveal.reveal-in .grid > :nth-child(4) { transition-delay: 0.21s; }
+.reveal.reveal-in .grid > :nth-child(5) { transition-delay: 0.28s; }
+.reveal.reveal-in .grid > :nth-child(n + 6) { transition-delay: 0.35s; }
+
+/* Photos fade in when they finish loading instead of popping in. */
+img.img-fade {
+  opacity: 0;
+  transition: opacity 0.45s ease-out;
+}
+img.img-fade.img-in {
+  opacity: 1;
+}
+
+/* Dialogs: the backdrop fades and the window pops up slightly. */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes dialog-pop {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+}
+.dialog-backdrop {
+  animation: fade-in 0.18s ease-out both;
+}
+.dialog-backdrop > div:last-of-type {
+  animation: dialog-pop 0.22s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+/* A removed or approved item fades and shrinks away before it leaves the list (lib/leave.js). */
+.leaving {
+  transition: opacity 0.2s ease-in, transform 0.2s ease-in;
+  opacity: 0;
+  transform: scale(0.97);
+  pointer-events: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .page-enter {
+  .page-enter,
+  .portal-shell > :not(nav),
+  .dialog-backdrop,
+  .dialog-backdrop > div:last-of-type {
     animation: none;
+  }
+  .reveal,
+  .reveal .grid > *,
+  img.img-fade,
+  .leaving {
+    opacity: 1;
+    transform: none;
+    transition: none;
   }
   html {
     scroll-behavior: auto;

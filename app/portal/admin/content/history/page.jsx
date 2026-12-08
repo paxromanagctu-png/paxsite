@@ -189,7 +189,7 @@ export default function Page() {
                 {published.map((entry) => (
                   <li key={entry.id} className="bg-surface-container-lowest border border-surface-variant rounded-xl p-3 flex items-center gap-3">
                     <span className="w-16 shrink-0 font-headline-sm text-headline-sm text-secondary text-center">{entry.year}</span>
-                    {entry.photoUrl && <img src={thumbnailUrl(entry.photoUrl, 96)} alt="" className="w-12 h-12 rounded-lg object-cover shrink-0" />}
+                    {entry.photoUrl && <img loading="lazy" decoding="async" src={thumbnailUrl(entry.photoUrl, 96)} alt="" className="w-12 h-12 rounded-lg object-cover shrink-0" />}
                     <button type="button" onClick={() => open(entry)} className="flex-1 min-w-0 text-left">
                       <span className="block font-body-md text-body-md text-primary font-semibold truncate">{entry.title}</span>
                       <span className="block font-body-sm text-body-sm text-on-surface-variant truncate">{entry.body}</span>

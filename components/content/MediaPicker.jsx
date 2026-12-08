@@ -94,7 +94,7 @@ export default function MediaPicker({ open, multiple = false, max = 1, selected 
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-0 sm:p-6">
+    <div className="dialog-backdrop fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-0 sm:p-6">
       <button type="button" aria-label="Close" className="absolute inset-0 bg-primary/50" onClick={onClose} />
       <div
         ref={dialogRef}

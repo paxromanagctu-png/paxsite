@@ -28,6 +28,8 @@ export default function HeroSlideshow({ images = [], alt = "Pax Romana GCTU stud
           aria-hidden={i !== index}
           src={src}
           loading={i === 0 ? "eager" : "lazy"}
+          fetchPriority={i === 0 ? "high" : "low"}
+          decoding="async"
         />
       ))}
     </div>

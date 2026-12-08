@@ -15,7 +15,7 @@ function EntryText({ entry }) {
 export default function TimelineEntry({ entry, index = 0 }) {
   const isEven = index % 2 === 0;
   return (
-    <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between mb-stack-lg md:mb-24 group">
+    <div data-reveal className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between mb-stack-lg md:mb-24 group">
       <div className="absolute left-6 top-6 -translate-x-1/2 w-4 h-4 rounded-full bg-secondary md:hidden z-20 border-4 border-background"></div>
 
       <div
@@ -34,6 +34,8 @@ export default function TimelineEntry({ entry, index = 0 }) {
             </div>
             {entry.photoUrl && (
               <img
+                loading="lazy"
+                decoding="async"
                 className="w-full max-w-[300px] h-[200px] object-cover rounded-xl shadow-lg border border-surface-variant ml-auto"
                 src={deliveryUrl(entry.photoUrl)}
                 alt={entry.title}
@@ -57,6 +59,8 @@ export default function TimelineEntry({ entry, index = 0 }) {
             <div className="font-headline-xl text-headline-xl text-secondary-fixed-dim/40 md:text-secondary-fixed-dim/20">{entry.year}</div>
             {entry.photoUrl && (
               <img
+                loading="lazy"
+                decoding="async"
                 className="w-full max-w-[300px] h-[200px] object-cover rounded-xl shadow-lg border border-surface-variant"
                 src={deliveryUrl(entry.photoUrl)}
                 alt={entry.title}

@@ -6,7 +6,7 @@ export default function ExecutiveCard({ exec }) {
     <div className="bg-surface-container-lowest rounded-card shadow-low overflow-hidden group">
       <div className="h-64 bg-surface-variant relative overflow-hidden">
         {exec.photoUrl ? (
-          <img alt={exec.name} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" src={deliveryUrl(exec.photoUrl)} />
+          <img loading="lazy" decoding="async" alt={exec.name} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" src={deliveryUrl(exec.photoUrl)} />
         ) : (
           <div className="w-full h-full flex items-center justify-center bg-primary-container/20">
             <span className="material-symbols-outlined text-[64px] text-primary/30">person</span>

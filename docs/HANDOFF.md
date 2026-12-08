@@ -319,6 +319,14 @@ To make new text editable, add a field to the definition and use `c["<key>"]` in
 - **Writing entries:** `logActivity(action, description, actorId)` in `lib/activity.js`.
 - **Labels:** every action needs an entry in `lib/auditActions.js` (its area, label and icon).
 
+### Speed and motion
+
+- **Caching:** dues periods, membership rules (`lib/dues.js`, tag `dues`) and page text (`lib/content/getPageContent.js`, tag `content:<page>`) are cached for up to an hour and cleared the moment an admin saves. If you add another place that writes them, call `clearDuesCache()` or `revalidateTag(contentTag(page))` after the write.
+- **Indexes:** the columns the app filters, sorts and searches by are indexed (migration `20261208230000_query_indexes`). The Activity Log and newsletter "contains" searches use trigram indexes (`pg_trgm`).
+- **Optimistic screens:** deletes, approvals, read/unread, reordering and captions change the screen at once and undo themselves if the server refuses. Money, passwords, two-step sign-in, invites and sending messages always wait for the server.
+- **Images:** below-the-fold images use `loading="lazy"`; the first big image on a page uses `fetchPriority="high"`; videos use `preload="metadata"`.
+- **Motion** (`components/MotionEffects.jsx`, "Motion" in `app/globals.css`): sections rise in as you scroll (add `data-reveal` to animate something that isn't a `<section>`), lazy photos fade in, portal pages and dialogs (class `dialog-backdrop`) fade in, and list items fade out when removed (`leave()` in `lib/leave.js`, with `data-leave` on the item). All of it is off when the device asks for reduced motion.
+
 ## 13. Security
 
 What's in place, and the reasoning, so nobody removes it by accident:
@@ -383,6 +391,25 @@ npx dotenv -e .env.production.local -- node scripts/check-rls.mjs
 
 **Rolling back:** in Vercel → Deployments, promote the previous deployment. Migrations don't roll back automatically, so write a new migration that undoes the change if needed.
 
+### Backups
+
+Supabase's free plan keeps no backups you can download, so GitHub makes one every Sunday (`.github/workflows/db-backup.yml`). Each one is locked with a password and kept for 90 days.
+
+**Setting it up (once):** in GitHub, open the repository's Settings → Secrets and variables → Actions and add:
+- `BACKUP_DATABASE_URL`: Supabase → Connect → "Session pooler" connection string (port 5432). Not the "Direct connection", which GitHub can't reach.
+- `BACKUP_PASSPHRASE`: a long password. Store it in the society's password manager too: **without it no backup can be opened**, and whoever takes over needs it.
+
+Then open the Actions tab → "Database backup" → **Run workflow** to make the first one and check it succeeds.
+
+**Checking it works:** the Actions tab shows a green tick each Sunday. A red cross means no backup that week (usually a changed database password: update the secret).
+
+**Restoring:**
+1. Actions → the latest green "Database backup" run → download the artifact and unzip it.
+2. Unlock it: `gpg --decrypt paxromana-DATE.dump.gpg > paxromana.dump` (it asks for the passphrase).
+3. Try it on your local database first to check it's the copy you want:
+   `docker run --rm --network host -v "$PWD:/out" postgres:17 pg_restore --clean --if-exists --no-owner --no-privileges -d postgresql://pax:pax_local_dev@localhost:5434/paxromana /out/paxromana.dump`
+4. To put it back on Supabase, run the same command with the Session pooler connection string in place of the local one. This **replaces** everything in the live database with the backup, so anything added since that Sunday is lost: be sure first.
+
 ## 15. Common tasks
 
 **Add a new icon.** Icons are Material Symbols, used as `<span className="material-symbols-outlined">icon_name</span>`. The site loads a font containing only the icons it uses. After adding a new one, run `npm run icons` (builds do it automatically), or it shows as text such as "account_balance".
@@ -435,3 +462,4 @@ npx dotenv -e .env.production.local -- node scripts/check-rls.mjs
 ---
 
 *Pax Romana GCTU · Liberation For Peace. The 2026 batch's gift to the society.*
+paxromanagctu@2026@batch2026

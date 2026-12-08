@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { leave } from "@/lib/leave";
 
 const input = "w-full bg-surface-container-lowest border border-outline-variant rounded-lg px-3 py-2 font-body-md text-body-md focus:border-primary focus:ring-2 focus:ring-primary/30";
 const date = (d) => new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
@@ -57,8 +58,11 @@ export default function NewsletterSubscribers({ onCount }) {
 
   async function remove(s) {
     if (!confirm(`Remove ${s.email} from the newsletter? They'll stop receiving newsletter emails.`)) return;
-    const res = await fetch(`/api/admin/newsletter/${s.id}`, { method: "DELETE" });
-    if (!res.ok) setListError((await res.json().catch(() => ({}))).error || "Couldn't remove. Please try again.");
+    // Optimistic: off the list at once; the reload afterwards puts it back if it failed.
+    const gone = leave(s.id, () => setData((d) => d && { ...d, total: d.total - 1, subscribers: d.subscribers.filter((x) => x.id !== s.id) }));
+    const res = await fetch(`/api/admin/newsletter/${s.id}`, { method: "DELETE" }).catch(() => null);
+    await gone;
+    if (!res?.ok) setListError((await res?.json().catch(() => ({})))?.error || "Couldn't remove. Please try again.");
     load();
   }
 
@@ -140,7 +144,7 @@ export default function NewsletterSubscribers({ onCount }) {
           ) : (
             <ul className="bg-surface-container-lowest border border-surface-variant rounded-xl divide-y divide-surface-variant">
               {list.map((s) => (
-                <li key={s.id} className="flex items-center gap-4 px-4 py-3">
+                <li key={s.id} data-leave={s.id} className="flex items-center gap-4 px-4 py-3">
                   <div className="flex-1 min-w-0">
                     <p className="font-body-md text-body-md text-on-surface truncate">{s.email}</p>
                     <p className="font-body-sm text-body-sm text-on-surface-variant">

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { PATRON_FIELDS, PATRON_TIERS, validateRecord } from "@/lib/content/recordSpecs";
+import { leave } from "@/lib/leave";
 
 const TIER_STYLES = {
   GOLD: "bg-secondary-fixed/30 text-on-secondary-fixed-variant",
@@ -69,8 +70,10 @@ export default function Page() {
   async function remove(patron) {
     if (!confirm(`Delete the offline gift from ${patron.displayName} (${ghs(patron.amount)})? This can't be undone.`)) return;
     setListError("");
-    const res = await fetch(`/api/admin/patrons/${patron.id}`, { method: "DELETE" });
-    if (!res.ok) setListError((await res.json().catch(() => ({}))).error || "Couldn't delete. Please try again.");
+    const gone = leave(patron.id, () => setPatrons((list) => list.filter((p) => p.id !== patron.id))); // optimistic; load() restores it on failure
+    const res = await fetch(`/api/admin/patrons/${patron.id}`, { method: "DELETE" }).catch(() => null);
+    await gone;
+    if (!res?.ok) setListError((await res?.json().catch(() => ({})))?.error || "Couldn't delete. Please try again.");
     load();
   }
 
@@ -172,7 +175,7 @@ export default function Page() {
           ) : (
             <ul className="space-y-2">
               {patrons.map((p) => (
-                <li key={p.id} className="bg-surface-container-lowest border border-surface-variant rounded-xl p-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+                <li key={p.id} data-leave={p.id} className="bg-surface-container-lowest border border-surface-variant rounded-xl p-4 flex flex-wrap items-center gap-x-4 gap-y-2">
                   <div className="flex-1 min-w-[180px]">
                     {renaming?.id === p.id ? (
                       <input

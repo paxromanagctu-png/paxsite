@@ -8,6 +8,7 @@ import ImageField from "@/components/content/ImageField";
 import ExecutiveCard from "@/components/content-views/parts/ExecutiveCard";
 import { EXECUTIVE_FIELDS, editorFields, validateRecord } from "@/lib/content/recordSpecs";
 import { thumbnailUrl } from "@/lib/content/images";
+import { leave } from "@/lib/leave";
 
 const EMPTY = { name: "", position: "", quote: "", photoUrl: "" };
 const pick = (exec) => ({ name: exec.name || "", position: exec.position || "", quote: exec.quote || "", photoUrl: exec.photoUrl || "" });
@@ -84,8 +85,10 @@ export default function Page() {
 
   async function remove(exec) {
     if (!confirm(`Remove ${exec.name} (${exec.position}) from the About page?`)) return;
-    const res = await fetch(`/api/admin/executives/${exec.id}`, { method: "DELETE" });
-    if (!res.ok) setListError((await res.json().catch(() => ({}))).error || "Couldn't remove. Please try again.");
+    const gone = leave(exec.id, () => setExecutives((list) => list.filter((e) => e.id !== exec.id))); // optimistic; load() restores it on failure
+    const res = await fetch(`/api/admin/executives/${exec.id}`, { method: "DELETE" }).catch(() => null);
+    await gone;
+    if (!res?.ok) setListError((await res?.json().catch(() => ({})))?.error || "Couldn't remove. Please try again.");
     load();
   }
 
@@ -133,11 +136,11 @@ export default function Page() {
       ) : (
         <ol className="space-y-2 max-w-3xl">
           {executives.map((exec, i) => (
-            <li key={exec.id} className="bg-surface-container-lowest border border-surface-variant rounded-xl p-3 flex items-center gap-3">
+            <li key={exec.id} data-leave={exec.id} className="bg-surface-container-lowest border border-surface-variant rounded-xl p-3 flex items-center gap-3">
               <span className="w-6 text-center font-label-md text-label-md text-outline">{i + 1}</span>
               <div className="w-14 h-14 rounded-lg overflow-hidden bg-surface-variant shrink-0 flex items-center justify-center">
                 {exec.photoUrl ? (
-                  <img src={thumbnailUrl(exec.photoUrl, 112)} alt="" className="w-full h-full object-cover" />
+                  <img loading="lazy" decoding="async" src={thumbnailUrl(exec.photoUrl, 112)} alt="" className="w-full h-full object-cover" />
                 ) : (
                   <span className="material-symbols-outlined text-outline">person</span>
                 )}

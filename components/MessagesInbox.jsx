@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { leave } from "@/lib/leave";
 
 function when(iso) {
   return new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
@@ -36,9 +37,15 @@ export default function MessagesInbox({ initial }) {
 
   async function remove(m) {
     if (!confirm(`Delete the message from ${m.name}? This can't be undone.`)) return;
-    const res = await fetch(`/api/admin/messages/${m.id}`, { method: "DELETE" });
-    if (res.ok) setMessages((list) => list.filter((x) => x.id !== m.id));
-    else setError("Couldn't delete that message. Please try again.");
+    // Optimistic: gone at once; put back where it was if the server refuses.
+    const index = messages.findIndex((x) => x.id === m.id);
+    const gone = leave(m.id, () => setMessages((list) => list.filter((x) => x.id !== m.id)));
+    const res = await fetch(`/api/admin/messages/${m.id}`, { method: "DELETE" }).catch(() => null);
+    if (!res?.ok) {
+      await gone;
+      setMessages((list) => [...list.slice(0, index), m, ...list.slice(index)]);
+      setError("Couldn't delete that message. Please try again.");
+    }
   }
 
   return (
@@ -73,7 +80,7 @@ export default function MessagesInbox({ initial }) {
           {shown.map((m) => {
             const open = openId === m.id;
             return (
-              <li key={m.id} className={`bg-surface-container-lowest border rounded-xl overflow-hidden ${m.read ? "border-surface-variant" : "border-secondary"}`}>
+              <li key={m.id} data-leave={m.id} className={`bg-surface-container-lowest border rounded-xl overflow-hidden ${m.read ? "border-surface-variant" : "border-secondary"}`}>
                 <button type="button" onClick={() => toggle(m)} className="w-full text-left px-4 py-3 flex items-start gap-3">
                   <span className={`mt-2 w-2 h-2 rounded-full shrink-0 ${m.read ? "bg-transparent" : "bg-secondary"}`} aria-hidden />
                   <span className="flex-1 min-w-0">

@@ -1,0 +1,77 @@
+# Weekly backup of the live database (Supabase's free plan has no downloadable backups).
+#
+# Every Sunday (and whenever you press "Run workflow" on the Actions tab) this copies
+# the site's data, locks the copy with a password, checks the copy can be read back,
+# and keeps it for 90 days under the run's "Artifacts". It costs nothing: the copy is
+# about 1 MB and uses GitHub's free automation minutes.
+#
+# Needs two repository secrets (Settings → Secrets and variables → Actions):
+#   BACKUP_DATABASE_URL  the Supabase connection string from the "Session pooler"
+#                        (port 5432, host *.pooler.supabase.com). Not the "Direct
+#                        connection": GitHub's machines can't reach that address.
+#   BACKUP_PASSPHRASE    a long password. Keep it somewhere safe outside GitHub
+#                        (e.g. the society's password manager): without it a backup
+#                        can't be opened.
+# How to restore: docs/HANDOFF.md, "Backups".
+name: Database backup
+on:
+  schedule:
+    - cron: "0 2 * * 0" # Sundays 02:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+    steps:
+      - name: Check the secrets are set
+        run: |
+          if [ -z "$DATABASE_URL" ] || [ -z "$BACKUP_PASSPHRASE" ]; then
+            echo "::error::Add the BACKUP_DATABASE_URL and BACKUP_PASSPHRASE secrets (see the top of this file)."
+            exit 1
+          fi
+
+      # The site's own tables (schema "public", which also holds the migration
+      # history) plus the pg_trgm extension its search indexes use. Supabase's
+      # built-in schemas are left out: the site doesn't use them and they come
+      # with every new Supabase project. Postgres 17 tools to match the server.
+      - name: Copy the database
+        run: |
+          stamp=$(date -u +%Y-%m-%d)
+          echo "STAMP=$stamp" >> "$GITHUB_ENV"
+          docker run --rm -e DATABASE_URL -v "$PWD:/out" postgres:17 \
+            sh -c 'pg_dump "$DATABASE_URL" --format=custom --schema=public --extension=pg_trgm --no-owner --no-privileges --file=/out/paxromana.dump'
+          ls -l paxromana.dump
+
+      - name: Check the copy can be read
+        run: |
+          docker run --rm -v "$PWD:/out" postgres:17 pg_restore --list /out/paxromana.dump > contents.txt
+          tables=$(grep -c " TABLE DATA public " contents.txt || true)
+          echo "Tables with data in the copy: $tables"
+          if [ "$tables" -lt 10 ]; then echo "::error::The copy looks incomplete ($tables tables)."; exit 1; fi
+
+      - name: Lock it with the password
+        run: |
+          printf '%s' "$BACKUP_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \
+            --symmetric --cipher-algo AES256 --output "paxromana-$STAMP.dump.gpg" paxromana.dump
+          rm paxromana.dump contents.txt
+          # Make sure it opens again with the same password before keeping it.
+          printf '%s' "$BACKUP_PASSPHRASE" | gpg --batch --pinentry-mode loopback --passphrase-fd 0 \
+            --decrypt "paxromana-$STAMP.dump.gpg" > /dev/null
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: paxromana-backup-${{ env.STAMP }}
+          path: paxromana-${{ env.STAMP }}.dump.gpg
+          retention-days: 90
+          if-no-files-found: error

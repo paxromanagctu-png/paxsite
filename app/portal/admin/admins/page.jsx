@@ -46,7 +46,7 @@ function ConfirmRemove({ admin, onCancel, onDone }) {
   }
 
   return (
-    <div className="fixed inset-0 z-[60] bg-black/40 flex items-center justify-center p-4" onMouseDown={(e) => e.target === e.currentTarget && onCancel()}>
+    <div className="dialog-backdrop fixed inset-0 z-[60] bg-black/40 flex items-center justify-center p-4" onMouseDown={(e) => e.target === e.currentTarget && onCancel()}>
       <div role="dialog" aria-modal="true" aria-label="Remove admin access" className="bg-surface rounded-2xl shadow-xl w-full max-w-md p-6 space-y-4">
         <h3 className="font-headline-sm text-headline-sm text-primary">Remove {admin.name}&rsquo;s admin access?</h3>
         <p className="font-body-md text-body-md text-on-surface-variant">

@@ -84,6 +84,8 @@ export default function HomeView({ content: c, data = {} }) {
           </div>
           <div className="relative h-[400px] rounded-xl overflow-hidden soft-shadow group">
             <img
+              loading="lazy"
+              decoding="async"
               className="object-cover object-bottom w-full h-full transition-transform duration-700 ease-out group-hover:scale-110"
               alt="Pax Romana GCTU members at worship"
               src={deliveryUrl(c["home.mission.image"])}
@@ -208,6 +210,7 @@ export default function HomeView({ content: c, data = {} }) {
                   alt={photo.caption || photo.eventName || "Pax Romana GCTU fellowship"}
                   src={photo.src}
                   loading="lazy"
+                  decoding="async"
                 />
                 {i === 0 && <div className="absolute inset-0 bg-primary/20 group-hover:bg-transparent transition-colors duration-500"></div>}
               </div>

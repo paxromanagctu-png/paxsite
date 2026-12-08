@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin, readJson, audit, bad } from "@/lib/records";
-import { getRates, monthStart, periodLabel } from "@/lib/dues";
+import { getRates, monthStart, periodLabel, clearDuesCache } from "@/lib/dues";
 import { readPeriod } from "@/lib/duesPeriodInput";
 
 // Change a period: its name and last month any time (e.g. school vacates earlier or later);
@@ -20,6 +20,7 @@ export async function PATCH(request, { params }) {
   );
   if (Object.keys(errors).length) return NextResponse.json({ error: "Some fields need attention.", errors }, { status: 400 });
   const rate = await prisma.duesRate.update({ where: { id }, data });
+  clearDuesCache();
   await audit(session, "UPDATED_DUES", `Changed dues period ${periodLabel(existing)} to ${periodLabel(data)}, GHS ${data.amount} a month`);
   return NextResponse.json({ rate: { ...rate, amount: Number(rate.amount) } });
 }
@@ -33,6 +34,7 @@ export async function DELETE(request, { params }) {
   if (!rate) return bad("This period no longer exists. Please reload.", 404);
   if (rate.startsOn <= monthStart(new Date())) return bad("A period that has started can't be removed. You can change its last month instead.", 409);
   await prisma.duesRate.delete({ where: { id } });
+  clearDuesCache();
   await audit(session, "UPDATED_DUES", `Removed dues period ${periodLabel(rate)}`);
   return NextResponse.json({ ok: true });
 }

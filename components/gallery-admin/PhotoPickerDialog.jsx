@@ -24,7 +24,7 @@ export default function PhotoPickerDialog({ open, photos, albums, alreadyIn, onC
   const toggle = (id) => setPicked((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center sm:p-6">
+    <div className="dialog-backdrop fixed inset-0 z-[60] flex items-end sm:items-center justify-center sm:p-6">
       <button type="button" aria-label="Close" className="absolute inset-0 bg-primary/50" onClick={onClose} />
       <div role="dialog" aria-modal="true" aria-label="Add photos from the gallery" className="relative bg-surface-container-lowest w-full sm:max-w-4xl max-h-[90vh] rounded-t-2xl sm:rounded-2xl shadow-2xl flex flex-col">
         <div className="flex items-center gap-3 px-5 py-4 border-b border-outline-variant/40">

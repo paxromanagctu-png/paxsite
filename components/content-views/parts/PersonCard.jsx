@@ -7,7 +7,7 @@ export default function PersonCard({ person }) {
     <div className="bg-surface-container-lowest rounded-card shadow-low p-stack-sm flex items-center gap-4">
       <div className="w-16 h-16 rounded-full overflow-hidden bg-primary-container/20 shrink-0 flex items-center justify-center">
         {person.photoUrl ? (
-          <img src={thumbnailUrl(person.photoUrl, 160)} alt={person.name} className="w-full h-full object-cover" />
+          <img loading="lazy" decoding="async" src={thumbnailUrl(person.photoUrl, 160)} alt={person.name} className="w-full h-full object-cover" />
         ) : (
           <span className="material-symbols-outlined text-[32px] text-primary/30">person</span>
         )}

@@ -218,7 +218,7 @@ export default function AlbumEditor({ album, data, onBack, reload }) {
               <li key={p.id} className={`rounded-xl overflow-hidden border bg-surface-container-lowest ${isSelected ? "border-secondary ring-2 ring-secondary" : "border-surface-container"}`}>
                 <div className="relative">
                   {p.resourceType === "video" ? (
-                    <video src={p.src} className="w-full h-40 object-cover" muted />
+                    <video preload="metadata" src={p.src} className="w-full h-40 object-cover" muted />
                   ) : (
                     <img src={thumb(p.src, 400)} alt={p.caption || ""} loading="lazy" className="w-full h-40 object-cover" />
                   )}
