@@ -10,6 +10,8 @@ This document has two parts:
 - **Part 1, for the executive committee:** what the platform does, and how to run it day to day. No technical knowledge needed.
 - **Part 2, for whoever maintains the code:** how it's built, how to set it up, deploy it and change it safely.
 
+**Step-by-step instructions for members and executives are in [`docs/USER_GUIDE.md`](USER_GUIDE.md).** Give that to each new executive committee.
+
 ---
 
 ## Contents
@@ -93,11 +95,11 @@ Sign in at `/login` with an admin account; you land on `/portal/admin`.
 
 | Section | What you do there |
 |---|---|
-| **Dashboard** | Live figures (members, dues this month, outstanding, gifts) and a **Needs your attention** list: registrations, unread messages, stories to review, memberships ending soon, and more |
+| **Dashboard** | Only what's important and urgent. Four figures (members, money in this month, dues outstanding, SMS credits); the **academic year's finances** with a month-by-month chart; **Needs your attention**, a to-do list that is empty when all is well (people waiting to be accepted as members come first, then two-step sign-in, unread messages, stories to review, low SMS credits, failed scheduled sends, dues not set, missing enrollment dates, memberships ending, drafts); **Announcements & SMS** (scheduled and recently sent); **Latest payments**. Day-to-day history is in the Activity Log, not here |
 | **Member Approvals** | Approve or reject registrations (searchable) |
-| **Announcements** | **New Announcement** opens a two-part page: write on the left, see it as it will arrive on the right. Choose **Email**, **SMS** or **Both** (both uses one text for the email and the SMS), **now or at a set time**; the preview shows the email, the SMS, or both. **Goes to** is a row of chips you can mix: **Students**, **Exco**, **Newsletter** (subscribers), **Public** (posts it on the public website's announcements and events pages) and **All**. The email goes to the students, exco and newsletter chosen; the SMS to the students and exco chosen who have a phone number (subscribers get the email only). With **Public** you also choose how it is labelled on the website (**Events, Retreats, Meetings or General**, the filters on the Announcements page). Without Public it is only shown to signed-in students. Up to three optional **Links** (a form, a flyer, a map), each with an optional label such as "Register": each goes on its own line at the end of the SMS ("Register: …"); in the email one link is the button and two or more are listed under the message; the website shows them under the announcement. Phones that preview links show the page's picture (the site has a share picture, `app/opengraph-image.jsx`). In the SMS a long link is replaced by the site's own **short link**, `paxromanagctu.com/l/<code>`, which opens the real link (`app/l/[code]/route.js`) and counts the taps, shown per link on the announcement's card (link-preview robots aren't counted). Editing a link keeps its code, so texts already sent open the new address; a removed link's short link opens the Announcements page. Under **People outside the platform** you can add email addresses and Ghana phone numbers for that one send (guests, parents, the chaplain; at most 50 of each, not saved anywhere else); with no chip chosen it goes only to them. The SMS starts with the title in capitals ending with a colon (e.g. `CHOIR PRACTICE:`). Pick an **email design** (Classic, Spotlight, Official letter, Simple note) under the message. You can also save a draft, or post it without sending. **Send…** on an announcement sends it again. Scheduled sends can be cancelled until they go out. The SMS credits left are shown at the top, and a send that the credits can't cover is refused before anything goes out. A message is only published once its send is accepted. The **Newsletter subscribers** tab lists everyone who signed up for email updates (form in every public page's footer and on the Spiritual Library page): search, add someone from a sign-up sheet, remove, CSV. Subscribers receive announcements whose audience is *Public + Students* or *Public only* |
+| **Announcements** | **New Announcement** opens a two-part page: write on the left, see it as it will arrive on the right. Choose **Email**, **SMS** or **Both** (both uses one text for the email and the SMS), **now or at a set time**; the preview shows the email, the SMS, or both. **Goes to** is a row of chips you can mix: **Students**, **Exco**, **Newsletter** (subscribers), **Public** (posts it on the public website's announcements and events pages) and **All**. The email goes to the students, exco and newsletter chosen; the SMS to the students and exco chosen who have a phone number (subscribers get the email only). With **Public** you also choose how it is labelled on the website (**Events, Retreats, Meetings or General**, the filters on the Announcements page). Without Public it is only shown to signed-in students. Up to three optional **Links** (a form, a flyer, a map), each with an optional label such as "Register": each goes on its own line at the end of the SMS ("Register: …"); in the email one link is the button and two or more are listed under the message; the website shows them under the announcement. Phones that preview links show the page's picture (the site has a share picture, `app/opengraph-image.jsx`). In the SMS a long link is replaced by the site's own **short link**, `paxromanagctu.com/l/<code>`, which opens the real link (`app/l/[code]/route.js`) and counts the taps, shown per link on the announcement's card (link-preview robots aren't counted). Editing a link keeps its code, so texts already sent open the new address; a removed link's short link opens the Announcements page. Under **People outside the platform** you can add email addresses and Ghana phone numbers for that one send (guests, parents, the chaplain; at most 50 of each, not saved anywhere else); with no chip chosen it goes only to them. The SMS starts with the title in capitals ending with a colon (e.g. `CHOIR PRACTICE:`). Pick an **email design** (Classic, Spotlight, Official letter, Simple note) under the message. You can also save a draft, or post it without sending. **Send…** on an announcement sends it again. Scheduled sends can be cancelled until they go out. The SMS credits left are shown at the top, and a send that the credits can't cover is refused before anything goes out. A message is only published once its send is accepted. The **Newsletter subscribers** tab lists everyone who signed up for email updates (form in every public page's footer and on the Spiritual Library page): search, add someone from a sign-up sheet, remove, CSV. Subscribers receive an announcement's email when **Newsletter** (or **All**) is among its Goes to chips |
 | **Content Management** | Edit every page's text and photos, executives, past executives, society people, history stories, gallery albums, patrons, and **every automatic email** (Content → Emails), each with a preview |
-| **Messages** | Messages sent through the Contact page |
+| **Messages** | Messages sent through the Contact page. Each is saved here **and** emailed to the society inbox (`CONTACT_INBOX_EMAIL`, or the sending address), with Reply-To set to the sender, so replying to that email answers them. The sender gets an automatic "we received your message" email. Unread ones have a gold dot and appear in Needs your attention; opening one marks it read; **Reply by email** opens your mail app. Limited to 5 messages an hour per sender, with a hidden field that catches spam robots |
 | **Dues Management** | Add a **dues period** for each semester (name, amount per month, first and last month). Once a period has started its amount is fixed, so nobody's past dues change; its last month can still be moved if the vacation date changes. A period that hasn't started can be edited or removed. Record cash or bank payments, adjust a member's membership dates, see who owes what. **PDF and CSV reports** |
 | **Donations** | Patrons, cash donations, and whether each donor is shown publicly |
 | **Finance** | Everything received and spent: dues, donations and gifts, **offerings**, other income, and **spending**. Pick any period (month, academic year, custom dates…). **Money in / Money out** records offerings and spending by hand. Mistakes are **voided with a reason**, never deleted. **PDF report** for the treasurer, plus CSV |
@@ -134,9 +136,9 @@ The platform depends on these accounts. **They should belong to a society email 
 
 | Service | What it's for | What happens if it lapses |
 |---|---|---|
-| **GitHub** (repository `paxromanagctu-png/paxsite`) | The code | The site keeps running, but nobody can change it |
+| **GitHub** (repository `paxromanagctu-png/paxsite`, **public**) | The code, and the **weekly database backups** (section 14) | The site keeps running, but nobody can change it and backups stop. The repository is public: **never put passwords or keys in any file** |
 | **Vercel** | Hosts the website, runs the daily job | **The site goes offline** |
-| **Supabase** | The database (members, payments, content) | **The site stops working.** The free tier pauses after a week without use; the daily job keeps it awake |
+| **Supabase** (free plan) | The database (members, payments, content) | **The site stops working.** The free tier pauses after a week without use; the daily job keeps it awake. Free-plan limits: 500 MB database (the site's own data was under 1 MB in December 2026; the rest is Postgres itself), 5 GB a month of egress (data sent from the database to the site). Photos are on Cloudinary, not Supabase. No downloadable backups on the free plan, so GitHub makes them |
 | **Paystack** | Online dues and donations | Online payments stop |
 | **Cloudinary** | Photos and videos | Images stop loading |
 | **Email (SMTP)** account | All automatic emails | Emails stop (registrations, receipts, resets) |
@@ -151,7 +153,7 @@ The platform depends on these accounts. **They should belong to a society email 
 
 | Part | What's used |
 |---|---|
-| Framework | **Next.js 15** (App Router), React 19, plain JavaScript (no TypeScript) |
+| Framework | **Next.js 15.5** (App Router), React 19, plain JavaScript (no TypeScript) |
 | Styling | Tailwind CSS 3 with the design tokens in `tailwind.config.js` (Material-style names: `primary`, `surface-container-lowest`, `font-headline-md`…) |
 | Database | PostgreSQL: **Supabase** in production, **Docker** locally. Accessed only through **Prisma 6** |
 | Sign-in | **NextAuth 4** with email and password, JWT sessions (7 days), bcrypt password hashes |
@@ -160,7 +162,8 @@ The platform depends on these accounts. **They should belong to a society email 
 | SMS | **Arkesel** |
 | Images | **Cloudinary** |
 | PDFs | **pdf-lib** (reports and receipts, drawn on the server) |
-| Hosting | **Vercel**, with one daily scheduled job (`vercel.json`) |
+| Hosting | **Vercel**: a daily job and a 15-minute job for scheduled announcements (`vercel.json`) |
+| Backups | **GitHub Actions**, weekly (`.github/workflows/db-backup.yml`) |
 
 ## 8. Setting up a computer to work on it
 
@@ -205,7 +208,7 @@ Set these in `.env.local` locally, and in **Vercel → Project → Settings → 
 
 | Variable | Needed | What it is |
 |---|---|---|
-| `DATABASE_URL` | Yes | Postgres connection used by the site. On Supabase, the **pooled** connection string |
+| `DATABASE_URL` | Yes | Postgres connection used by the site. On Supabase, the **pooled** connection string (port 6543) ending in `?pgbouncer=true&connection_limit=5&pool_timeout=20`. With `connection_limit=1` the dashboard's parallel queries queue up and time out (error P2024) |
 | `DIRECT_URL` | Yes | Direct (not pooled) connection, used by migrations |
 | `NEXTAUTH_SECRET` | Yes | Signs sign-in sessions. Long and random (`openssl rand -base64 32`). Changing it signs everyone out |
 | `NEXTAUTH_URL` | Yes | The site's address, e.g. `https://paxromanagctu.com` |
@@ -241,6 +244,9 @@ app/
     payments/        verify (browser) and webhook (Paystack)
     receipts/[id]/   PDF receipt (owner or admin)
     cron/daily/      the daily job
+    cron/send-scheduled/  sends scheduled announcements (every 15 minutes)
+  l/[code]/          short links used in SMS (redirect + tap count)
+  opengraph-image.jsx  the picture shown when the site is shared
   not-found.jsx, error.jsx, global-error.jsx
 components/
   content-views/     the page markup for every editable page (also used for previews)
@@ -252,16 +258,16 @@ prisma/
   migrations/        every database change, in order
   seed.js            creates the first admin
 scripts/             check-content, check-rls, icons
-docs/                this document and UPGRADE_PLAN.md
+docs/                this document, USER_GUIDE.md, UPGRADE_PLAN.md, TEST_REPORT.md
+.github/workflows/   checks.yml (on every push) and db-backup.yml (weekly backup)
 middleware.js        portal redirects, closed-session handling, cross-site write blocking
 next.config.mjs      security headers and the content security policy
-vercel.json          the daily job schedule (07:00 UTC)
+vercel.json          the daily job (07:00 UTC), the 15-minute scheduled-send job, and the region (dub1, Dublin: next to the Supabase database in Ireland)
 ```
 
 ## 11. The data
 
 The main tables in `prisma/schema.prisma`:
-paxromanagctu1
 
 | Model | What it holds |
 |---|---|
@@ -271,6 +277,8 @@ paxromanagctu1
 | `Patron` | Donors, and whether they're shown publicly |
 | `FinanceEntry` | Offerings, other income and spending recorded by hand. Never deleted, only voided |
 | `Announcement`, `MessageLog`, `NewsletterSubscriber` | Announcements and what was sent to whom |
+| `ScheduledSend` | A send waiting for its time: channel, groups (`emailTo`/`smsTo`), people outside the platform (`extra`), status and result |
+| `AnnouncementLink` | Up to 3 links per announcement, each with a label, a short-link `code` and a tap count |
 | `SiteContent` | Every edited piece of website text (unedited text uses the defaults in `lib/content/definitions/`) |
 | `Executive`, `SocietyPerson`, `HistoryEntry`, `Gallery*` | The content collections |
 | `ContactMessage` | Contact-form messages |
@@ -368,12 +376,15 @@ What's in place, and the reasoning, so nobody removes it by accident:
   - Every table has **row-level security** on, and Supabase's public API roles have no access (migration `lock_down_data_api`). Prisma connects as the owner, so the site is unaffected.
   - **When you add a table, add the same to its migration** and run `npm run check:rls`.
 - **Exports:** CSV exports neutralise spreadsheet formulas; receipts are only given to their owner (or admins).
-- **Automation:** Dependabot opens weekly update PRs. GitHub Actions (`.github/workflows/checks.yml`) runs `npm audit`, the content check and a secrets scan (gitleaks).
+- **Automation:**
+  - Dependabot opens weekly update PRs.
+  - GitHub Actions (`.github/workflows/checks.yml`) runs `npm audit`, the content check and a secrets scan (gitleaks).
+  - `db-backup.yml` makes the weekly encrypted backup.
 
 **Before launch, and every year:**
 - Rotate the secrets: `NEXTAUTH_SECRET`, SMTP, Paystack and Cloudinary.
 - Make sure SPF, DKIM and DMARC are set for the sending domain.
-- Keep Supabase backups on, and test a restore.
+- Check the weekly backups are green on GitHub's Actions tab, and test a restore on a local database (section 14).
 
 ## 14. Deploying
 
@@ -387,7 +398,7 @@ npx dotenv -e .env.production.local -- npx prisma migrate deploy
 npx dotenv -e .env.production.local -- node scripts/check-rls.mjs
 ```
 
-`migrate deploy` applies only the migrations Supabase doesn't have yet. **Take a backup first** (Supabase → Database → Backups).
+`migrate deploy` applies only the migrations Supabase doesn't have yet. **Take a backup first:** GitHub → Actions → Database backup → Run workflow.
 
 **Rolling back:** in Vercel → Deployments, promote the previous deployment. Migrations don't roll back automatically, so write a new migration that undoes the change if needed.
 
@@ -439,27 +450,42 @@ Then open the Actions tab → "Database backup" → **Run workflow** to make the
 | Site down, database errors | Supabase project paused (free tier) or out of quota |
 | Admins can't set up two-step sign-in | `TWO_FACTOR_KEY` missing on Vercel |
 | "Something went wrong" pages | Vercel → Deployments → Functions logs show the error |
+| Dashboard SMS credits show "–" | Arkesel didn't answer within 8 seconds, or `ARKESEL_API_KEY` is missing ("SMS isn't set up"). The last good count is kept for 2 minutes |
+| Scheduled announcements never go out | Check the `send-scheduled-announcements` schedule in Vercel → Schedules, and `CRON_SECRET` |
+| Weekly backup has a red cross | The `BACKUP_DATABASE_URL` or `BACKUP_PASSPHRASE` secret is missing, or the database password changed |
+| A change in Dues or page text doesn't show in the portal | It's cached until an admin saves; if the change was made directly in the database, it shows within an hour (section 12, Speed and motion) |
 
 ## 17. Current state and what's left
 
-**Built and tested** (December 2026): everything in Part 1. That includes dues per semester with pay-ahead or gift and the Paystack fee passed on, the Paystack webhook, editable emails, the Activity Log, Finance with PDF reports, receipts, admin invites and two-step sign-in, and the security hardening in section 13.
+**Built, tested and pushed** (8 December 2026): everything in Part 1, including:
+- dues per semester (pay ahead or gift; the Paystack fee is passed on) and the Paystack webhook
+- announcements by email and SMS: scheduling, recipient chips, people outside the platform, short links with tap counts, and email designs
+- the dashboard, editable emails, the Activity Log, Finance with PDF reports, and receipts
+- admin invites, two-step sign-in, and the security hardening in section 13
+- the speed and motion work in section 12, and weekly backups
 
-**Before going live:**
-1. Commit everything to git and deploy a **preview** on Vercel.
-2. Click through every page in a browser, on desktop and phone. Several recent screens (Finance, Admins & Password, two-step setup, the month picker, the student profile and announcements) were tested through the server but haven't been viewed in a browser.
-3. Make a full **Paystack test-mode** payment, including the webhook: dues, an overpayment as pay-ahead and as a gift, and a donation.
-4. Apply the migrations on Supabase (section 14), set every variable in section 9, and set the webhook URL.
-5. Rotate the secrets; set up email DNS (SPF, DKIM, DMARC); turn on Supabase backups.
+All 24 migrations are applied on Supabase.
+
+**Still to check on the live site:**
+1. The dashboard shows SMS credits, and **Vercel → Schedules** lists `send-scheduled-announcements`.
+2. A test SMS with a link: the short link opens the right page on a phone.
+3. A full **Paystack test-mode** payment, including the webhook: dues, an overpayment as pay-ahead and as a gift, and a donation.
+4. The first backup: Actions → Database backup → Run workflow, then a green tick.
+5. Rotate the secrets, especially the **Arkesel API key**; set up email DNS (SPF, DKIM, DMARC).
 6. Create the real admin accounts by invitation, turn on two-step sign-in, and remove the seed admin if it's no longer needed.
 
 **Later improvements:**
+- **Automated tests in the repository:** features were tested with scripts that weren't kept in the repo. Adding tests to `checks.yml` would catch breakages before members see them.
+- **Vercel Speed Insights and Analytics** (free) to measure real visitors before optimising further.
+- **Events:** a date and place on event announcements, "Add to calendar", and an automatic reminder the day before.
+- Reply to Contact messages from the portal; export members to CSV.
 - The **Next.js 16 and Prisma 7** upgrades. They close the remaining build-time advisories; the plan and test checklist are in `docs/UPGRADE_PLAN.md`.
 - Make the Finance and admin-portal text editable in Content Management.
-- **Automated tests:** there are none yet; every feature was tested by hand.
 - A stricter content security policy using nonces. It would make every page render per visit, so it trades speed for security.
 - Photo receipts attached to spending records.
 
 ---
 
 *Pax Romana GCTU · Liberation For Peace. The 2026 batch's gift to the society.*
+Paxromanagctu@2026
 paxromanagctu@2026@batch2026

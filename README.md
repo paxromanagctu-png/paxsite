@@ -4,6 +4,7 @@ The website, student portal and admin portal of **Pax Romana GCTU** (Internation
 
 Built by **Frank** and given to the society as a donation from the **2026 batch**.
 
+- **How to use it** (members and executives, step by step): [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md)
 - **Everything about the platform** (what it does, how to run it each year, how to set up, deploy and maintain the code): [`docs/HANDOFF.md`](docs/HANDOFF.md)
 - **Planned framework upgrades:** [`docs/UPGRADE_PLAN.md`](docs/UPGRADE_PLAN.md)
 
