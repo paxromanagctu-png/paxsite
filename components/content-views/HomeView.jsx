@@ -17,7 +17,7 @@ function formatDate(iso) {
 
 export default function HomeView({ content: c, data = {} }) {
   const announcements = data.announcements || [];
-  const heroImages = parseImageList(c["home.hero.images"]).map(deliveryUrl);
+  const heroImages = parseImageList(c["home.hero.images"]);
   // Photos chosen in Content Management win; otherwise the newest gallery photos.
   const chosen = parseImageList(c["home.gallery.photos"]).map((src) => ({ publicId: src, src: deliveryUrl(src), caption: "" }));
   const photos = (chosen.length ? chosen : data.photos || []).slice(0, PHOTO_SLOTS.length);
@@ -28,18 +28,19 @@ export default function HomeView({ content: c, data = {} }) {
       {/* HERO */}
       <section
         id="hero"
-        className="relative w-full min-h-[80dvh] flex items-center justify-center overflow-hidden px-container-padding-mobile md:px-container-padding-desktop py-stack-lg"
+        className="relative w-full min-h-[calc(100svh-5rem)] md:min-h-[calc(100svh-7rem)] flex items-center justify-center overflow-hidden px-container-padding-mobile md:px-container-padding-desktop py-stack-lg"
       >
         <div className="absolute inset-0 z-0">
           <HeroSlideshow images={heroImages} />
-          <div className="absolute inset-0 bg-primary/20"></div>
-          <div className="absolute inset-0 bg-gradient-to-t from-background via-background/15 to-transparent"></div>
+          {/* No tint: the photo shows in its own colours. The text carries its own shadow,
+              and only the very bottom fades into the cream page. */}
+          <div className="absolute inset-x-0 bottom-0 h-24 md:h-32 bg-gradient-to-t from-background to-transparent"></div>
         </div>
         <div className="relative z-10 max-w-[1200px] w-full mx-auto flex flex-col items-center text-center gap-stack-md mt-12 md:mt-24">
-          <h1 className="font-headline-lg-mobile text-headline-lg-mobile md:font-headline-xl md:text-headline-xl text-on-tertiary drop-shadow-md">
+          <h1 className="font-headline-lg-mobile text-headline-lg-mobile md:font-headline-xl md:text-headline-xl text-on-tertiary [text-shadow:0_2px_4px_rgba(0,0,0,0.55),0_4px_24px_rgba(0,0,0,0.5)]">
             {c["home.hero.title"]}
           </h1>
-          <p className="font-body-lg text-body-lg text-on-tertiary max-w-2xl drop-shadow-sm font-medium whitespace-pre-line">
+          <p className="font-body-lg text-body-lg text-on-tertiary max-w-2xl font-medium whitespace-pre-line [text-shadow:0_1px_3px_rgba(0,0,0,0.7),0_2px_16px_rgba(0,0,0,0.55)]">
             {c["home.hero.subtitle"]}
           </p>
           <div className="mt-stack-sm flex flex-col sm:flex-row gap-4">
@@ -51,7 +52,7 @@ export default function HomeView({ content: c, data = {} }) {
             </Link>
             <Link
               href="/support-us"
-              className="bg-transparent border-2 border-surface-bright text-surface-bright font-label-md text-label-md uppercase tracking-wider px-8 py-4 rounded-full hover:bg-surface-bright/10 transition-colors backdrop-blur-sm"
+              className="bg-black/25 border-2 border-surface-bright text-surface-bright font-label-md text-label-md uppercase tracking-wider px-8 py-4 rounded-full hover:bg-black/40 transition-colors backdrop-blur-sm"
             >
               {c["home.hero.secondaryCta"]}
             </Link>

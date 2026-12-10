@@ -4,12 +4,17 @@ import { getPageContent } from "@/lib/content/getPageContent";
 
 export default async function OrganizationSchema({ baseUrl }) {
   let contact = {};
+  let footer = {};
   try {
-    contact = await getPageContent("contact");
+    [contact, footer] = await Promise.all([getPageContent("contact"), getPageContent("footer-navbar")]);
   } catch {}
-  const sameAs = ["contact.connect.instagram", "contact.connect.facebook"]
-    .map((k) => contact[k]?.trim())
-    .filter((u) => u && /^https?:\/\//.test(u));
+  const sameAs = [
+    ...new Set(
+      [contact["contact.connect.instagram"], contact["contact.connect.facebook"], footer["footer-navbar.footer.instagram"], footer["footer-navbar.footer.tiktok"], footer["footer-navbar.footer.whatsapp"]]
+        .map((u) => u?.trim())
+        .filter((u) => u && /^https?:\/\//.test(u)),
+    ),
+  ];
   const email = contact["contact.connect.email"]?.trim();
   const phone = contact["contact.connect.phone"]?.trim();
 

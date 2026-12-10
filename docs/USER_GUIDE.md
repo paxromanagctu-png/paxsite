@@ -118,11 +118,16 @@ Sign in at **Portal** with your admin account; you land on the admin **Dashboard
 
 **Turn on two-step sign-in. Every admin should.** Admins can see members' details and the society's money, so a password alone isn't enough.
 
-1. Install an authenticator app on your phone: **Google Authenticator**, **Microsoft Authenticator** or **Authy**.
-2. Go to **Admins & Password → Two-step sign-in**, scan the QR code with the app, and type the 6-digit code it shows.
-3. **Save the 10 recovery codes** somewhere safe, away from your phone. Each one lets you sign in once if you lose your phone.
+1. Go to **Admins & Password → Two-step sign-in → Turn on**. A QR code appears.
+2. Scan it:
+   - **iPhone:** point the **Camera** at it and tap **Add verification code in Passwords**. Nothing to install.
+   - **Android:** install **Google Authenticator**, tap **+ → Scan a QR code**.
+3. Type the 6-digit code your phone shows.
+4. **Save the 10 recovery codes** somewhere safe, away from your phone. Each one lets you sign in once if you lose your phone.
 
-From then on, signing in asks for your password and the current code from the app.
+From then on, signing in asks for your password and the current code (open Passwords or Authenticator and type it).
+
+**Faster: add a passkey (optional).** Once two-step sign-in is on, press **Add a passkey** on the same card. Your browser asks where to save it: this computer (fingerprint, face or Windows PIN) or your phone (scan the QR code it shows). Next time, after your password press **Use a passkey** instead of typing the code. The code box is always there too, so if a passkey doesn't work on a device, just type the code. Passkeys work on **paxromanagctu.com**.
 
 **Never share your login**, and never send passwords by WhatsApp or email. Every executive gets their own account (see [section 21](#21-the-admin-team)).
 

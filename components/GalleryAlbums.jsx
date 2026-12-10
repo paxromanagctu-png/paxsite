@@ -3,7 +3,8 @@
 // Public gallery: album cards (with an automatic "All Photos" album first), category
 // filter and search; inside an album, a masonry grid with a lightbox.
 // Data comes from lib/gallery.js getPublicGallery(): { albums, photos, categories }.
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
+import PhotoViewer from "@/components/PhotoViewer";
 
 const DEFAULT_LABELS = {
   all: "All",
@@ -49,22 +50,6 @@ export default function GalleryAlbums({ albums = [], photos = [], categories = [
   }, [albums, allAlbum, activeTab, search]);
 
   const items = selected?.photos || [];
-  const lightboxItem = lightboxIndex === null ? null : items[lightboxIndex];
-
-  useEffect(() => {
-    if (lightboxIndex === null) return;
-    const onKeyDown = (e) => {
-      if (e.key === "Escape") setLightboxIndex(null);
-      if (e.key === "ArrowRight") setLightboxIndex((i) => (i + 1) % items.length);
-      if (e.key === "ArrowLeft") setLightboxIndex((i) => (i - 1 + items.length) % items.length);
-    };
-    document.addEventListener("keydown", onKeyDown);
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.removeEventListener("keydown", onKeyDown);
-      document.body.style.overflow = "";
-    };
-  }, [lightboxIndex, items.length]);
 
   // ───────────────────────── Album grid ─────────────────────────
   if (!selected) {
@@ -205,57 +190,8 @@ export default function GalleryAlbums({ albums = [], photos = [], categories = [
         ))}
       </div>
 
-      {lightboxItem && (
-        <div className="dialog-backdrop fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-4 md:p-10" onClick={() => setLightboxIndex(null)}>
-          <button
-            type="button"
-            onClick={() => setLightboxIndex(null)}
-            className="absolute top-4 right-4 md:top-6 md:right-6 text-white/80 hover:text-white w-10 h-10 flex items-center justify-center rounded-full bg-white/10 hover:bg-white/20 transition-colors"
-            aria-label="Close"
-          >
-            <span className="material-symbols-outlined">close</span>
-          </button>
-          {items.length > 1 && (
-            <>
-              <button
-                type="button"
-                aria-label="Previous photo"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setLightboxIndex((i) => (i - 1 + items.length) % items.length);
-                }}
-                className="absolute left-2 md:left-6 top-1/2 -translate-y-1/2 text-white w-11 h-11 flex items-center justify-center rounded-full bg-white/10 hover:bg-white/25"
-              >
-                <span className="material-symbols-outlined">chevron_left</span>
-              </button>
-              <button
-                type="button"
-                aria-label="Next photo"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setLightboxIndex((i) => (i + 1) % items.length);
-                }}
-                className="absolute right-2 md:right-6 top-1/2 -translate-y-1/2 text-white w-11 h-11 flex items-center justify-center rounded-full bg-white/10 hover:bg-white/25"
-              >
-                <span className="material-symbols-outlined">chevron_right</span>
-              </button>
-            </>
-          )}
-
-          <div className="max-w-[90vw] max-h-[85vh] flex flex-col items-center" onClick={(e) => e.stopPropagation()} onContextMenu={(e) => e.preventDefault()}>
-            {lightboxItem.resourceType === "video" ? (
-              <video preload="metadata" src={lightboxItem.src} className="max-w-full max-h-[80vh] rounded-lg" controls controlsList="nodownload" autoPlay />
-            ) : (
-              <img src={lightboxItem.src} alt={lightboxItem.caption || selected.name} className="max-w-full max-h-[80vh] object-contain rounded-lg select-none" draggable={false} />
-            )}
-            <p className="text-white/90 font-body-sm text-body-sm mt-3 text-center">
-              {lightboxItem.caption}
-              <span className="text-white/50 ml-2">
-                {lightboxIndex + 1} / {items.length}
-              </span>
-            </p>
-          </div>
-        </div>
+      {lightboxIndex !== null && items[lightboxIndex] && (
+        <PhotoViewer items={items} index={lightboxIndex} title={selected.name} onIndex={setLightboxIndex} onClose={() => setLightboxIndex(null)} />
       )}
     </div>
   );

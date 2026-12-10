@@ -18,7 +18,7 @@ export async function DELETE(request, { params }) {
 
   await prisma.user.update({
     where: { id },
-    data: { twoFactorSecret: null, twoFactorPending: null, twoFactorEnabledAt: null, twoFactorLastStep: null, twoFactorRecovery: [], passwordChangedAt: new Date() },
+    data: { twoFactorSecret: null, twoFactorPending: null, twoFactorEnabledAt: null, twoFactorLastStep: null, twoFactorRecovery: [], passkeys: { deleteMany: {} }, passwordChangedAt: new Date() },
   });
   await Promise.all([
     logActivity("TWO_FACTOR_RESET", `Turned off two-step sign-in for ${user.name} (${user.email})`, session.user.id),

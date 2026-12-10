@@ -81,7 +81,7 @@ export async function POST(request) {
     if (body.action === "disable") {
       await prisma.user.update({
         where: { id: user.id },
-        data: { twoFactorSecret: null, twoFactorPending: null, twoFactorEnabledAt: null, twoFactorLastStep: null, twoFactorRecovery: [] },
+        data: { twoFactorSecret: null, twoFactorPending: null, twoFactorEnabledAt: null, twoFactorLastStep: null, twoFactorRecovery: [], passkeys: { deleteMany: {} } },
       });
       await Promise.all([
         logActivity("TWO_FACTOR_OFF", `${user.name} turned off two-step sign-in`, user.id),

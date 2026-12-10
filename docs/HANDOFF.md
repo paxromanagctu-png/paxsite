@@ -58,15 +58,17 @@ There are only two kinds of account: **members** (students) and **admins** (exec
 
 | Page | Address | Notes |
 |---|---|---|
-| Home | `/` | Hero slideshow, introduction, latest highlights |
+| Home | `/` | Full-screen banner slideshow (photos change every 20 s with a 1.5 s fade; shown untinted, sized for each screen and lightly sharpened by Cloudinary, so use photos at least 1920 px wide), introduction, latest highlights |
 | About Us | `/about` | Mission and leadership; **Our History** at `/about/history` (members can share stories) and **Past Executives** at `/about/past-executives` |
 | Announcements | `/announcements` | Public announcements only; members-only ones appear in the student portal |
-| Gallery | `/gallery` | Photo and video albums |
+| Gallery | `/gallery` | Photo and video albums. Tapping a photo opens a full-screen viewer (`components/PhotoViewer.jsx`): arrows and keys on computers, swipe on phones, thumbnails to jump |
 | Spiritual Library | `/library` | Daily readings (`/library/daily-prayers`), St Augustine's Confessions (`/library/confess`), hymns and prayers links |
 | Support Us | `/support-us` | Online donations through Paystack; public list of patrons |
 | Contact | `/contact` | Messages arrive in the admin portal and by email |
 | Privacy Policy | `/privacy-policy` | |
 | Register / Log in | `/register`, `/login` | Plus `/forgot-password` |
+
+**Footer:** email, contact page, and Instagram, TikTok and WhatsApp channel icons. Each icon shows only when its link is set (Content Management → Footer & Navbar).
 
 **Every word, link and photo on these pages can be changed in the admin portal** (Content Management), with a preview before saving. No code is needed.
 
@@ -110,11 +112,13 @@ Sign in at `/login` with an admin account; you land on `/portal/admin`.
 
 Admins can see members' details and the society's money records. Turn on two-step sign-in under **Admins & Password → Two-step sign-in**:
 
-1. Install an authenticator app on your phone: Google Authenticator, Microsoft Authenticator or Authy.
-2. Scan the QR code, then type the 6-digit code the app shows.
+1. Scan the QR code. **iPhone:** point the Camera at it and tap "Add verification code in Passwords" (the built-in Passwords app). **Android:** Google Authenticator, then + → Scan a QR code.
+2. Type the 6-digit code the phone shows.
 3. **Save the 10 recovery codes** somewhere safe, away from your phone. Each one lets you sign in once if you lose your phone.
 
 From then on, signing in asks for your password **and** the current code from the app. If you lose your phone *and* your recovery codes, another admin can reset yours from the admin team list.
+
+**Passkeys (optional, once two-step sign-in is on).** Under the same card, **Add a passkey** saves one on this computer (Windows Hello, Mac Touch ID, Chrome's password manager) or on your phone (the browser shows a QR code to scan). At sign-in, after the password, choose **Use a passkey** and confirm with Face ID, fingerprint or PIN. **Typing the code always stays available**, so an admin whose phone or computer can't do passkeys (or has no Bluetooth for the QR code) just types it. Passkeys only work on `paxromanagctu.com`, not on the `vercel.app` address. Turning two-step sign-in off removes them.
 
 ## 5. Every academic year: handover checklist
 
@@ -279,6 +283,7 @@ The main tables in `prisma/schema.prisma`:
 | `FinanceEntry` | Offerings, other income and spending recorded by hand. Never deleted, only voided |
 | `Announcement`, `MessageLog`, `NewsletterSubscriber` | Announcements and what was sent to whom |
 | `ScheduledSend` | A send waiting for its time: channel, groups (`emailTo`/`smsTo`), people outside the platform (`extra`), status and result |
+| `Passkey`, `WebAuthnChallenge` | Admins' passkeys (public key only, never a secret) and the one-time challenges used to add one or sign in (5 minutes, deleted when used) |
 | `AnnouncementLink` | Up to 3 links per announcement, each with a label, a short-link `code` and a tap count |
 | `SiteContent` | Every edited piece of website text (unedited text uses the defaults in `lib/content/definitions/`) |
 | `Executive`, `SocietyPerson`, `HistoryEntry`, `Gallery*` | The content collections |
@@ -350,6 +355,7 @@ What's in place, and the reasoning, so nobody removes it by accident:
   - Admin sign-ins and failures are logged.
 - **Two-step sign-in for admins** (`lib/twoFactor.js`):
   - Standard authenticator-app codes (TOTP).
+  - Optional passkeys on top (`lib/passkeys.js`, `@simplewebauthn`): tied to the site's domain (`passkeyConfig()` takes it from `NEXT_PUBLIC_SITE_URL`), checked after the password, each challenge works once, so a captured answer can't be replayed. Adding one needs the password; adding or removing one is logged and emailed.
   - The secret is stored encrypted with `TWO_FACTOR_KEY`.
   - A code can't be reused, and recovery codes are stored hashed.
 - **Sessions:**
@@ -434,7 +440,7 @@ Then open the Actions tab → "Database backup" → **Run workflow** to make the
 
 **Create the first admin on a fresh database.** Run `node prisma/seed.js` (with the settings loaded). Without `SEED_ADMIN_PASSWORD` it prints a one-time password; change it at once from Admins & Password.
 
-**Search engines (SEO).** Each public page sets its title and description in Content Management (the "Search result" fields) and calls `pageMeta(path, title, description)` from `lib/seo.js`. That adds the canonical address (so Google treats `paxsite-delta.vercel.app` and the real domain as one site) and the WhatsApp/Facebook preview. **A new public page** needs `pageMeta(...)` and a line in `app/sitemap.js`; a private page needs `robots: { index: false }`. `components/OrganizationSchema.jsx` tells Google the society's name, logo, email and the Instagram/Facebook links from the Contact page. Google Search Console is verified by a DNS TXT record at Hostinger; check it now and then for errors (Pages report). After a big change, use **URL inspection → Request indexing**.
+**Search engines (SEO).** Each public page sets its title and description in Content Management (the "Search result" fields) and calls `pageMeta(path, title, description)` from `lib/seo.js`. That adds the canonical address (so Google treats `paxsite-delta.vercel.app` and the real domain as one site) and the WhatsApp/Facebook preview. **A new public page** needs `pageMeta(...)` and a line in `app/sitemap.js`; a private page needs `robots: { index: false }`. `components/OrganizationSchema.jsx` tells Google the society's name, logo, email and its social links (Contact page and footer). Google Search Console is verified by a DNS TXT record at Hostinger; check it now and then for errors (Pages report). After a big change, use **URL inspection → Request indexing**.
 
 **Someone is locked out.**
 - **Forgotten password:** they use `/forgot-password`.
@@ -452,6 +458,7 @@ Then open the Actions tab → "Database backup" → **Run workflow** to make the
 | Daily job doesn't run (no reminders) | `CRON_SECRET` missing or shorter than 16 characters |
 | Site down, database errors | Supabase project paused (free tier) or out of quota |
 | Admins can't set up two-step sign-in | `TWO_FACTOR_KEY` missing on Vercel |
+| "Passkeys only work on …" / no passkey button | The site was opened at the `vercel.app` address; use `www.paxromanagctu.com`. Typing the code works everywhere |
 | "Something went wrong" pages | Vercel → Deployments → Functions logs show the error |
 | Dashboard SMS credits show "–" | Arkesel didn't answer within 8 seconds, or `ARKESEL_API_KEY` is missing ("SMS isn't set up"). The last good count is kept for 2 minutes |
 | Scheduled announcements never go out | Check the `send-scheduled-announcements` schedule in Vercel → Schedules, and `CRON_SECRET` |

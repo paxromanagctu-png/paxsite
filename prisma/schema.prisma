@@ -35,6 +35,7 @@ model User {
   twoFactorEnabledAt DateTime?
   twoFactorLastStep  Int? // last code used, so a code can't be replayed
   twoFactorRecovery  String[]            @default([]) // SHA-256 hashes of unused recovery codes
+  passkeys           Passkey[] // optional, once two-step sign-in is on (lib/passkeys.js)
   createdAt          DateTime            @default(now())
   announcements      Announcement[]      @relation("AnnouncementAuthor")
   auditLogs          AuditLog[]
@@ -419,6 +420,35 @@ model SocietyPerson {
 
 // Counters for rate limits (sign-in attempts, form submissions). One row per
 // key such as "signin:email@x" or "contact:1.2.3.4"; reset when `resetAt` passes.
+// A passkey (Face ID, fingerprint, Windows Hello, or a phone scanned from a QR code)
+// that an admin can use instead of typing their two-step code. lib/passkeys.js.
+model Passkey {
+  id         String    @id // the credential ID from the device (base64url)
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  publicKey  Bytes
+  counter    BigInt    @default(0)
+  transports String[]  @default([])
+  name       String // e.g. "iPhone", "Windows PC", shown on Admins & Password
+  backedUp   Boolean   @default(false) // synced (iCloud Keychain, Google Password Manager)
+  createdAt  DateTime  @default(now())
+  lastUsedAt DateTime?
+
+  @@index([userId])
+  @@map("passkeys")
+}
+
+// One-time challenges for passkey sign-in and setup; each lasts 5 minutes and is
+// deleted when used, so a captured answer can't be replayed.
+model WebAuthnChallenge {
+  challenge String   @id
+  userId    String? // set when adding a passkey; empty at sign-in
+  expiresAt DateTime
+
+  @@index([expiresAt])
+  @@map("webauthn_challenges")
+}
+
 model RateLimit {
   key     String   @id
   count   Int      @default(0)

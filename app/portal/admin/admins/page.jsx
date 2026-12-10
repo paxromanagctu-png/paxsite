@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
 import { PASSWORD_MIN } from "@/lib/passwords";
+import { browserSupportsWebAuthn, startRegistration } from "@simplewebauthn/browser";
 
 const input =
   "w-full bg-surface-container-lowest border border-outline-variant rounded-lg px-3 py-2.5 font-body-md text-body-md focus:border-primary focus:ring-2 focus:ring-primary/30 outline-none";
@@ -217,6 +218,147 @@ function PasswordForm() {
   );
 }
 
+// Passkeys: an optional faster second step (Face ID, fingerprint, Windows Hello,
+// or a phone scanned from a QR code). The typed code always keeps working.
+function PasskeysPanel() {
+  const [info, setInfo] = useState(null); // { passkeys, rpID, max }
+  const [adding, setAdding] = useState(false);
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [confirming, setConfirming] = useState(null);
+  const [state, setState] = useState(null);
+  const [supported, setSupported] = useState(true);
+
+  const load = useCallback(async () => {
+    const res = await fetch("/api/account/passkeys").catch(() => null);
+    if (res?.ok) setInfo(await res.json());
+  }, []);
+  useEffect(() => {
+    setSupported(browserSupportsWebAuthn());
+    load();
+  }, [load]);
+
+  if (!info) return null;
+  const host = typeof window !== "undefined" ? window.location.hostname : "";
+  const rightSite = host === info.rpID || host.endsWith(`.${info.rpID}`);
+
+  async function add(e) {
+    e.preventDefault();
+    setBusy(true);
+    setState(null);
+    try {
+      const res = await fetch("/api/account/passkeys", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "options", password }) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Something went wrong. Please try again.");
+      const response = await startRegistration({ optionsJSON: data.options });
+      const saved = await fetch("/api/account/passkeys", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "save", response }) });
+      const result = await saved.json().catch(() => ({}));
+      if (!saved.ok) throw new Error(result.error || "That passkey couldn't be saved.");
+      setAdding(false);
+      setPassword("");
+      setState({ ok: true, message: `Passkey added (${result.passkey.name}). Next time, choose "Use a passkey" after your password.` });
+      load();
+    } catch (err) {
+      if (err?.name === "InvalidStateError") setState({ ok: false, message: "This device already has a passkey for your account." });
+      else if (err?.name === "NotAllowedError" || err?.name === "AbortError") setState({ ok: false, message: "No passkey was made. You can try again." });
+      else setState({ ok: false, message: err?.message || "Something went wrong. Please try again." });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function remove(id) {
+    setBusy(true);
+    setState(null);
+    const res = await fetch(`/api/account/passkeys?id=${encodeURIComponent(id)}`, { method: "DELETE" }).catch(() => null);
+    setBusy(false);
+    setConfirming(null);
+    if (!res?.ok) return setState({ ok: false, message: "Couldn't remove it. Please try again." });
+    setState({ ok: true, message: "Passkey removed. Your code from the app still works." });
+    load();
+  }
+
+  return (
+    <div className="pt-4 mt-2 border-t border-surface-variant space-y-3">
+      <div>
+        <h3 className="font-label-md text-label-md text-primary flex items-center gap-2">
+          <span className="material-symbols-outlined text-[20px]">passkey</span> Passkeys <span className="text-on-surface-variant font-normal">(optional)</span>
+        </h3>
+        <p className="font-body-sm text-body-sm text-on-surface-variant mt-1">
+          Instead of typing the code, confirm with Face ID, a fingerprint or Windows Hello on this device, or by scanning a QR code with your phone.
+          Typing the code always works too, so you&rsquo;re never stuck.
+        </p>
+      </div>
+
+      {info.passkeys.length > 0 && (
+        <ul className="divide-y divide-surface-variant rounded-lg border border-surface-variant">
+          {info.passkeys.map((p) => (
+            <li key={p.id} className="flex items-center justify-between gap-3 px-3 py-2.5">
+              <div className="min-w-0">
+                <p className="font-body-md text-body-md text-on-surface truncate">{p.name}</p>
+                <p className="font-body-sm text-body-sm text-on-surface-variant">
+                  Added {fmt(p.createdAt)} · {p.lastUsedAt ? `last used ${fmt(p.lastUsedAt)}` : "not used yet"}
+                  {p.backedUp ? " · synced" : ""}
+                </p>
+              </div>
+              {confirming === p.id ? (
+                <div className="flex gap-2 shrink-0">
+                  <button type="button" onClick={() => setConfirming(null)} className="px-3 py-1.5 rounded-full border border-outline-variant font-label-md text-label-md">
+                    Keep
+                  </button>
+                  <button type="button" disabled={busy} onClick={() => remove(p.id)} className="px-3 py-1.5 rounded-full bg-error text-on-error font-label-md text-label-md disabled:opacity-50">
+                    Remove
+                  </button>
+                </div>
+              ) : (
+                <button type="button" onClick={() => setConfirming(p.id)} className="shrink-0 px-3 py-1.5 rounded-full border border-outline-variant text-error font-label-md text-label-md">
+                  Remove
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <Notice state={state} />
+
+      {!supported ? (
+        <p className="font-body-sm text-body-sm text-on-surface-variant">This browser can&rsquo;t make passkeys. Keep using the code from your app.</p>
+      ) : !rightSite ? (
+        <p className="font-body-sm text-body-sm text-on-surface-variant">
+          Passkeys work on <strong>{info.rpID}</strong>. Open the site there to add one.
+        </p>
+      ) : adding ? (
+        <form onSubmit={add} className="space-y-3">
+          <div>
+            <label className={label} htmlFor="pk-password">
+              Your password
+            </label>
+            <input id="pk-password" type="password" autoComplete="current-password" className={input} required value={password} onChange={(e) => setPassword(e.target.value)} />
+          </div>
+          <p className="font-body-sm text-body-sm text-on-surface-variant">
+            Your browser will then ask where to save it: this device, or your phone (it shows a QR code to scan).
+          </p>
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={() => { setAdding(false); setPassword(""); setState(null); }} className="px-4 py-2 rounded-full border border-outline-variant font-label-md text-label-md">
+              Cancel
+            </button>
+            <button type="submit" disabled={busy} className="px-5 py-2 rounded-full bg-primary text-on-primary font-label-md text-label-md disabled:opacity-50">
+              {busy ? "Waiting for your device…" : "Continue"}
+            </button>
+          </div>
+        </form>
+      ) : (
+        info.passkeys.length < info.max && (
+          <button type="button" onClick={() => { setAdding(true); setState(null); }} className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-primary text-primary font-label-md text-label-md">
+            <span className="material-symbols-outlined text-[18px]">add</span> Add a passkey
+          </button>
+        )
+      )}
+    </div>
+  );
+}
+
 function TwoFactorCard() {
   const { update: updateSession } = useSession();
   const [status, setStatus] = useState(null);
@@ -332,8 +474,8 @@ function TwoFactorCard() {
         <div>
           <h2 className="font-headline-sm text-headline-sm text-primary">Two-step sign-in</h2>
           <p className="font-body-sm text-body-sm text-on-surface-variant mt-1">
-            After your password, sign-in also asks for a code from an authenticator app on your phone (Google Authenticator, Microsoft Authenticator, Authy…).
-            Someone who learns your password still can&rsquo;t get in.
+            After your password, sign-in also asks for a code from an authenticator app on your phone (on iPhone, the built-in Passwords app; on Android, Google
+            Authenticator). Someone who learns your password still can&rsquo;t get in. Once it&rsquo;s on, you can also add passkeys.
           </p>
         </div>
         {status && (
@@ -397,6 +539,7 @@ function TwoFactorCard() {
               </>
             )}
           </div>
+          {on && <PasskeysPanel />}
         </>
       ) : (
         <form onSubmit={submit} className="space-y-3">
@@ -409,8 +552,10 @@ function TwoFactorCard() {
           {mode === "scan" && setup && (
             <>
               <ol className="list-decimal pl-5 space-y-1 font-body-sm text-body-sm text-on-surface">
-                <li>Install an authenticator app on your phone if you don&rsquo;t have one.</li>
-                <li>In the app, add an account and scan this code.</li>
+                <li>
+                  <strong>iPhone:</strong> point the Camera at this code and tap &ldquo;Add verification code in Passwords&rdquo;. <strong>Android:</strong> install
+                  Google Authenticator, tap + and scan it.
+                </li>
                 <li>Type the 6-digit code the app shows.</li>
               </ol>
               <div className="flex justify-center">
@@ -429,7 +574,7 @@ function TwoFactorCard() {
             <>
               <p className="font-body-sm text-body-sm text-on-surface-variant">
                 {mode === "disable"
-                  ? "Turning it off makes your account easier to break into. Confirm with your password and a code."
+                  ? "Turning it off makes your account easier to break into, and removes your passkeys. Confirm with your password and a code."
                   : "Your old recovery codes will stop working. Confirm with your password and a code."}
               </p>
               {passwordField}
