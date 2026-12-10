@@ -27,10 +27,10 @@ export default function PortalMobileNav({ links, primaryCount = 4, isActive }) {
           <button
             type="button"
             aria-label="Close menu"
-            className="absolute inset-0 bg-primary/40"
+            className="sheet-backdrop absolute inset-0 bg-primary/40"
             onClick={() => setOpen(false)}
           />
-          <div className="absolute bottom-0 left-0 right-0 bg-surface-container-lowest rounded-t-2xl p-4 pb-24 shadow-[0_-8px_30px_rgba(26,43,76,0.18)]">
+          <div className="sheet-panel absolute bottom-0 left-0 right-0 bg-surface-container-lowest rounded-t-2xl p-4 pb-24 shadow-[0_-8px_30px_rgba(26,43,76,0.18)]">
             <div className="w-10 h-1 rounded-full bg-outline-variant mx-auto mb-4" />
             <div className="space-y-1">
               {extra.map((link) => {

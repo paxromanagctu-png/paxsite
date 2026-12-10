@@ -194,11 +194,98 @@ img.img-fade.img-in {
   pointer-events: none;
 }
 
+/* Photo viewer (components/PhotoViewer.jsx): opens with a fade and a gentle zoom,
+   the next/previous photo slides in from the side it comes from, closing fades out. */
+@keyframes viewer-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes photo-zoom-in {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+}
+@keyframes photo-from-right {
+  from {
+    opacity: 0;
+    transform: translateX(48px);
+  }
+}
+@keyframes photo-from-left {
+  from {
+    opacity: 0;
+    transform: translateX(-48px);
+  }
+}
+@keyframes photo-zoom-out {
+  to {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+.viewer-open {
+  animation: fade-in 0.25s ease-out both;
+}
+.viewer-closing {
+  animation: viewer-out 0.22s ease-in both;
+}
+.viewer-closing .photo-stage > * {
+  animation: photo-zoom-out 0.22s ease-in both;
+}
+.photo-enter-0 {
+  animation: photo-zoom-in 0.35s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.photo-enter-1 {
+  animation: photo-from-right 0.35s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.photo-enter--1 {
+  animation: photo-from-left 0.35s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+/* Gallery: opening an album (or going back) fades it in; its photos appear one after another. */
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+.view-enter {
+  animation: rise-in 0.35s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.stagger-in {
+  animation: rise-in 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+/* Phone bottom sheet (portal "More" menu): slides up over a fading backdrop. */
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+.sheet-backdrop {
+  animation: fade-in 0.2s ease-out both;
+}
+.sheet-panel {
+  animation: sheet-up 0.3s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .page-enter,
   .portal-shell > :not(nav),
   .dialog-backdrop,
-  .dialog-backdrop > div:last-of-type {
+  .dialog-backdrop > div:last-of-type,
+  .viewer-open,
+  .viewer-closing,
+  .viewer-closing .photo-stage > *,
+  .photo-enter-0,
+  .photo-enter-1,
+  .photo-enter--1,
+  .view-enter,
+  .stagger-in,
+  .sheet-backdrop,
+  .sheet-panel {
     animation: none;
   }
   .reveal,

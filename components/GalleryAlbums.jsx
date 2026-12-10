@@ -3,7 +3,7 @@
 // Public gallery: album cards (with an automatic "All Photos" album first), category
 // filter and search; inside an album, a masonry grid with a lightbox.
 // Data comes from lib/gallery.js getPublicGallery(): { albums, photos, categories }.
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import PhotoViewer from "@/components/PhotoViewer";
 
 const DEFAULT_LABELS = {
@@ -24,6 +24,22 @@ export default function GalleryAlbums({ albums = [], photos = [], categories = [
   const [activeTab, setActiveTab] = useState("all");
   const [search, setSearch] = useState("");
   const [lightboxIndex, setLightboxIndex] = useState(null);
+  const rootRef = useRef(null);
+  const firstRender = useRef(true);
+
+  // Opening an album (or going back): bring the top of the gallery into view, so the
+  // new view's animation is seen from its start instead of somewhere mid-page.
+  useEffect(() => {
+    if (firstRender.current) {
+      firstRender.current = false;
+      return;
+    }
+    const top = rootRef.current?.getBoundingClientRect().top ?? 0;
+    if (top < 0) rootRef.current.scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  }, [selected]);
+
+  // Cards and photos appear one after another (capped, so long albums don't wait).
+  const stagger = (i) => ({ animationDelay: `${Math.min(i, 12) * 45}ms` });
 
   const allAlbum = useMemo(
     () =>
@@ -54,7 +70,7 @@ export default function GalleryAlbums({ albums = [], photos = [], categories = [
   // ───────────────────────── Album grid ─────────────────────────
   if (!selected) {
     return (
-      <div>
+      <div ref={rootRef} key="albums" className="view-enter scroll-mt-28">
         <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4 mb-stack-lg">
           <div className="flex flex-wrap gap-2" role="group" aria-label="Filter albums by category">
             {["all", ...categories].map((tab) => (
@@ -89,10 +105,11 @@ export default function GalleryAlbums({ albums = [], photos = [], categories = [
           <p className="text-center text-on-surface-variant py-stack-lg whitespace-pre-line">{photos.length === 0 ? labels.noAlbums : labels.noMatch}</p>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-stack-md">
-            {visible.map((album) => (
+            {visible.map((album, i) => (
               <div
                 key={album.id}
-                className="bg-surface rounded-xl overflow-hidden shadow-[0px_4px_20px_rgba(26,43,76,0.06)] border border-outline-variant/10 flex flex-col group"
+                style={stagger(i)}
+                className="stagger-in bg-surface rounded-xl overflow-hidden shadow-[0px_4px_20px_rgba(26,43,76,0.06)] border border-outline-variant/10 flex flex-col group"
               >
                 <button type="button" onClick={() => setSelected(album)} className="relative h-48 w-full overflow-hidden text-left bg-surface-variant">
                   {album.cover?.resourceType === "video" ? (
@@ -142,7 +159,7 @@ export default function GalleryAlbums({ albums = [], photos = [], categories = [
 
   // ───────────────────────── Inside an album ─────────────────────────
   return (
-    <div>
+    <div ref={rootRef} key={selected.id} className="view-enter scroll-mt-28">
       <button
         type="button"
         onClick={() => setSelected(null)}
@@ -167,7 +184,8 @@ export default function GalleryAlbums({ albums = [], photos = [], categories = [
             type="button"
             onClick={() => setLightboxIndex(i)}
             onContextMenu={(e) => e.preventDefault()}
-            className="masonry-item relative group rounded-xl overflow-hidden shadow-[0px_4px_20px_rgba(26,43,76,0.06)] text-left cursor-zoom-in"
+            style={stagger(i)}
+            className="stagger-in masonry-item relative group rounded-xl overflow-hidden shadow-[0px_4px_20px_rgba(26,43,76,0.06)] text-left cursor-zoom-in"
           >
             {item.resourceType === "video" ? (
               <video preload="metadata" src={item.src} className="w-full h-auto object-cover" muted controlsList="nodownload" />

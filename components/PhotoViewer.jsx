@@ -10,22 +10,42 @@ import { createPortal } from "react-dom";
 import { thumbnailUrl } from "@/lib/content/images";
 
 const SWIPE_PX = 50;
+const CLOSE_MS = 220; // matches .viewer-closing in globals.css
+const reducedMotion = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export default function PhotoViewer({ items, index, title = "", onIndex, onClose }) {
-  const [loaded, setLoaded] = useState(false);
+  const [loadedSrc, setLoadedSrc] = useState(null);
+  const [dir, setDir] = useState(0); // 0 = just opened, 1 = next, -1 = previous (picks the animation)
+  const [closing, setClosing] = useState(false);
   const closeRef = useRef(null);
   const stripRef = useRef(null);
   const touch = useRef(null);
   const swipedAt = useRef(0); // a swipe must not also count as a tap that closes
   const count = items.length;
   const item = items[index];
-  const go = (step) => onIndex((index + step + count) % count);
+  const loaded = loadedSrc === item?.src;
+  const go = (step) => {
+    setDir(step);
+    onIndex((index + step + count) % count);
+  };
+  const jump = (i) => {
+    if (i === index) return;
+    setDir(i > index ? 1 : -1);
+    onIndex(i);
+  };
+  // Fade out first, then let the gallery remove the viewer.
+  const close = () => {
+    if (closing) return;
+    if (reducedMotion()) return onClose();
+    setClosing(true);
+    setTimeout(onClose, CLOSE_MS);
+  };
 
   // Keyboard, scroll lock, focus (restored to the photo that was tapped on close).
   useEffect(() => {
     const before = document.activeElement;
     const onKey = (e) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") close();
       else if (e.key === "ArrowRight" && count > 1) go(1);
       else if (e.key === "ArrowLeft" && count > 1) go(-1);
     };
@@ -38,12 +58,10 @@ export default function PhotoViewer({ items, index, title = "", onIndex, onClose
       document.body.style.overflow = overflow;
       before?.focus?.();
     };
-  }, [index, count]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [index, count, closing]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // New photo: show the spinner until it loads, load its neighbours ahead,
-  // and keep its thumbnail in view.
+  // New photo: load its neighbours ahead, and keep its thumbnail in view.
   useEffect(() => {
-    setLoaded(false);
     for (const step of [1, -1]) {
       const next = items[(index + step + count) % count];
       if (next && next.resourceType !== "video") new Image().src = next.src;
@@ -66,10 +84,10 @@ export default function PhotoViewer({ items, index, title = "", onIndex, onClose
     if (Math.abs(dx) > SWIPE_PX && Math.abs(dx) > Math.abs(dy)) {
       swipedAt.current = Date.now();
       go(dx < 0 ? 1 : -1);
-    } else if (dy > SWIPE_PX * 2 && Math.abs(dy) > Math.abs(dx)) onClose(); // swipe down closes
+    } else if (dy > SWIPE_PX * 2 && Math.abs(dy) > Math.abs(dx)) close(); // swipe down closes
   };
   const onBackdropClick = () => {
-    if (Date.now() - swipedAt.current > 400) onClose();
+    if (Date.now() - swipedAt.current > 400) close();
   };
 
   const arrow = "hidden md:flex absolute top-1/2 -translate-y-1/2 z-10 w-12 h-12 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20 transition-colors";
@@ -79,7 +97,7 @@ export default function PhotoViewer({ items, index, title = "", onIndex, onClose
       role="dialog"
       aria-modal="true"
       aria-label={title ? `${title}: photo ${index + 1} of ${count}` : `Photo ${index + 1} of ${count}`}
-      className="fixed inset-0 z-[100] flex flex-col overscroll-contain [touch-action:pan-y_pinch-zoom] bg-[#060b17]/95 backdrop-blur-sm text-white motion-safe:animate-[fade-in_0.2s_ease-out]"
+      className={`fixed inset-0 z-[100] flex flex-col overscroll-contain [touch-action:pan-y_pinch-zoom] bg-[#060b17]/95 backdrop-blur-sm text-white ${closing ? "viewer-closing" : "viewer-open"}`}
       onContextMenu={(e) => e.preventDefault()}
     >
       {/* Top bar */}
@@ -93,7 +111,7 @@ export default function PhotoViewer({ items, index, title = "", onIndex, onClose
         <button
           ref={closeRef}
           type="button"
-          onClick={onClose}
+          onClick={close}
           aria-label="Close"
           className="w-11 h-11 flex items-center justify-center rounded-full bg-white/10 hover:bg-white/20 transition-colors"
         >
@@ -102,7 +120,7 @@ export default function PhotoViewer({ items, index, title = "", onIndex, onClose
       </div>
 
       {/* Photo: tap the dark area around it to close */}
-      <div className="relative flex-1 min-h-0 flex items-center justify-center px-2 md:px-20" onClick={onBackdropClick} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+      <div className="photo-stage relative flex-1 min-h-0 flex items-center justify-center px-2 md:px-20" onClick={onBackdropClick} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
         {count > 1 && (
           <button type="button" aria-label="Previous photo" onClick={(e) => (e.stopPropagation(), go(-1))} className={`${arrow} left-4 md:left-6`}>
             <span className="material-symbols-outlined">chevron_left</span>
@@ -122,7 +140,7 @@ export default function PhotoViewer({ items, index, title = "", onIndex, onClose
             playsInline
             controlsList="nodownload"
             onClick={(e) => e.stopPropagation()}
-            className="max-w-full max-h-full rounded-lg shadow-2xl"
+            className={`max-w-full max-h-full rounded-lg shadow-2xl photo-enter-${dir}`}
           />
         ) : (
           <img
@@ -130,9 +148,11 @@ export default function PhotoViewer({ items, index, title = "", onIndex, onClose
             src={item.src}
             alt={item.caption || title}
             draggable={false}
-            onLoad={() => setLoaded(true)}
+            // Already in the browser's cache? Then it's loaded at once (onLoad can be missed).
+            ref={(el) => el?.complete && el.naturalWidth && loadedSrc !== item.src && setLoadedSrc(item.src)}
+            onLoad={() => setLoadedSrc(item.src)}
             onClick={(e) => e.stopPropagation()}
-            className={`max-w-full max-h-full object-contain rounded-lg shadow-2xl select-none transition-opacity duration-300 ${loaded ? "opacity-100" : "opacity-0"}`}
+            className={`max-w-full max-h-full object-contain rounded-lg shadow-2xl select-none photo-enter-${dir} transition-opacity duration-300 ${loaded ? "opacity-100" : "opacity-0"}`}
           />
         )}
 
@@ -155,7 +175,7 @@ export default function PhotoViewer({ items, index, title = "", onIndex, onClose
                 key={p.id}
                 data-i={i}
                 type="button"
-                onClick={() => onIndex(i)}
+                onClick={() => jump(i)}
                 aria-label={`Photo ${i + 1}`}
                 aria-current={i === index}
                 className={`relative shrink-0 w-14 h-14 md:w-16 md:h-16 rounded-md overflow-hidden transition-all ${
