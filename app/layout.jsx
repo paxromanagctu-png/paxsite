@@ -1,13 +1,31 @@
 import "./globals.css";
 import AuthProvider from "@/components/AuthProvider";
 import OrganizationSchema from "@/components/OrganizationSchema";
-import { Inter, Playfair_Display } from "next/font/google";
+import localFont from "next/font/local";
 import { ICON_FONT_URL } from "@/lib/iconFont";
 import { SITE_URL } from "@/lib/seo";
 
-// Served from this site (no extra request to Google), only the weights we use.
-const inter = Inter({ subsets: ["latin"], weight: ["400", "600"], variable: "--font-inter", display: "swap" });
-const playfair = Playfair_Display({ subsets: ["latin"], weight: ["600", "700"], style: ["normal", "italic"], variable: "--font-playfair", display: "swap" });
+// Fonts are stored in the project (app/fonts, from Fontsource, OFL licence), only the
+// weights we use. Builds therefore never download them from Google: a Google Fonts
+// hiccup used to fail the whole Vercel build ("An error occurred in next/font").
+const inter = localFont({
+  src: [
+    { path: "./fonts/inter-latin-400-normal.woff2", weight: "400", style: "normal" },
+    { path: "./fonts/inter-latin-600-normal.woff2", weight: "600", style: "normal" },
+  ],
+  variable: "--font-inter",
+  display: "swap",
+});
+const playfair = localFont({
+  src: [
+    { path: "./fonts/playfair-display-latin-600-normal.woff2", weight: "600", style: "normal" },
+    { path: "./fonts/playfair-display-latin-700-normal.woff2", weight: "700", style: "normal" },
+    { path: "./fonts/playfair-display-latin-600-italic.woff2", weight: "600", style: "italic" },
+    { path: "./fonts/playfair-display-latin-700-italic.woff2", weight: "700", style: "italic" },
+  ],
+  variable: "--font-playfair",
+  display: "swap",
+});
 
 // The public address (lib/seo.js). Preview deployments use their own address so
 // their share images load.

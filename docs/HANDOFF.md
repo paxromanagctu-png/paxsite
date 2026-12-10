@@ -457,6 +457,7 @@ Then open the Actions tab → "Database backup" → **Run workflow** to make the
 | Payments succeed on Paystack but don't appear | Webhook URL not set in Paystack, or keys in the wrong mode (test or live) |
 | Daily job doesn't run (no reminders) | `CRON_SECRET` missing or shorter than 16 characters |
 | Site down, database errors | Supabase project paused (free tier) or out of quota |
+| Vercel build fails with "An error occurred in `next/font`" | Shouldn't happen any more: the fonts (Inter, Playfair Display) are stored in `app/fonts` and loaded with `next/font/local`, so builds don't download them from Google. Don't switch back to `next/font/google`. To add a weight, copy its `.woff2` from the Fontsource package into `app/fonts` and list it in `app/layout.jsx` |
 | Admins can't set up two-step sign-in | `TWO_FACTOR_KEY` missing on Vercel |
 | "Passkeys only work on …" / no passkey button | The site was opened at the `vercel.app` address; use `www.paxromanagctu.com`. Typing the code works everywhere |
 | "Something went wrong" pages | Vercel → Deployments → Functions logs show the error |
