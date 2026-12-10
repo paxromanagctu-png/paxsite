@@ -1,12 +1,13 @@
 import HistoryView from "@/components/content-views/HistoryView";
 import { getPageContent } from "@/lib/content/getPageContent";
+import { pageMeta } from "@/lib/seo";
 import { getPageData } from "@/lib/content/pageData";
 
 export const revalidate = 60;
 
 export async function generateMetadata() {
   const c = await getPageContent("history");
-  return { title: c["history.seo.title"], description: c["history.seo.description"] };
+  return pageMeta("/about/history", c["history.seo.title"], c["history.seo.description"]);
 }
 
 export default async function Page() {

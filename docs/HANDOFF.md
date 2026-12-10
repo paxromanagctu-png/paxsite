@@ -143,7 +143,8 @@ The platform depends on these accounts. **They should belong to a society email 
 | **Cloudinary** | Photos and videos | Images stop loading |
 | **Email (SMTP)** account | All automatic emails | Emails stop (registrations, receipts, resets) |
 | **Arkesel** | SMS announcements and reminders | SMS stops. The dashboard warns when the balance is low |
-| **Domain name** (`paxromanagctu.com`) | The web address | **The site becomes unreachable.** Renew it every year |
+| **Domain name** (`paxromanagctu.com`) | The web address (`www.paxromanagctu.com`; the bare domain redirects to it) and the `support@paxromanagctu.com` mailbox, both at Hostinger. DNS: A `@` and CNAME `www` point to Vercel; leave the MX, SPF, DKIM and DMARC records alone or email stops | **The site becomes unreachable.** Email stops too. Renew it every year |
+| **Google Search Console** | Shows how the site appears in Google, and which searches find it | Nothing breaks; you just lose the reports |
 
 ---
 
@@ -432,6 +433,8 @@ Then open the Actions tab → "Database backup" → **Run workflow** to make the
 **Log a new kind of activity.** Add it to `AUDIT_ACTIONS` in `lib/auditActions.js`, then call `logActivity(...)`.
 
 **Create the first admin on a fresh database.** Run `node prisma/seed.js` (with the settings loaded). Without `SEED_ADMIN_PASSWORD` it prints a one-time password; change it at once from Admins & Password.
+
+**Search engines (SEO).** Each public page sets its title and description in Content Management (the "Search result" fields) and calls `pageMeta(path, title, description)` from `lib/seo.js`. That adds the canonical address (so Google treats `paxsite-delta.vercel.app` and the real domain as one site) and the WhatsApp/Facebook preview. **A new public page** needs `pageMeta(...)` and a line in `app/sitemap.js`; a private page needs `robots: { index: false }`. `components/OrganizationSchema.jsx` tells Google the society's name, logo, email and the Instagram/Facebook links from the Contact page. Google Search Console is verified by a DNS TXT record at Hostinger; check it now and then for errors (Pages report). After a big change, use **URL inspection → Request indexing**.
 
 **Someone is locked out.**
 - **Forgotten password:** they use `/forgot-password`.

@@ -3,19 +3,16 @@ import AuthProvider from "@/components/AuthProvider";
 import OrganizationSchema from "@/components/OrganizationSchema";
 import { Inter, Playfair_Display } from "next/font/google";
 import { ICON_FONT_URL } from "@/lib/iconFont";
+import { SITE_URL } from "@/lib/seo";
 
 // Served from this site (no extra request to Google), only the weights we use.
 const inter = Inter({ subsets: ["latin"], weight: ["400", "600"], variable: "--font-inter", display: "swap" });
 const playfair = Playfair_Display({ subsets: ["latin"], weight: ["600", "700"], style: ["normal", "italic"], variable: "--font-playfair", display: "swap" });
 
-// Dynamically gets domain (Works on Vercel, localhost, or custom domain like paxromanagctu.org)
-const baseUrl = process.env.NEXT_PUBLIC_SITE_URL
-  ? process.env.NEXT_PUBLIC_SITE_URL.startsWith("http")
-    ? process.env.NEXT_PUBLIC_SITE_URL
-    : `https://${process.env.NEXT_PUBLIC_SITE_URL}`
-  : process.env.VERCEL_URL
-  ? `https://${process.env.VERCEL_URL}`
-  : "http://localhost:3000";
+// The public address (lib/seo.js). Preview deployments use their own address so
+// their share images load.
+const baseUrl =
+  process.env.VERCEL_ENV === "preview" && process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : SITE_URL;
 
 export const metadata = {
   metadataBase: new URL(baseUrl),
@@ -50,12 +47,17 @@ export const metadata = {
     url: baseUrl,
     siteName: "Pax Romana GCTU",
     type: "website",
+    locale: "en_GH",
   },
   twitter: {
     card: "summary_large_image",
     title: "Pax Romana GCTU",
     description: "Official platform for Catholic students at GCTU.",
   },
+  // Search Console "HTML tag" check, if you verify that way instead of by DNS.
+  ...(process.env.GOOGLE_SITE_VERIFICATION && {
+    verification: { google: process.env.GOOGLE_SITE_VERIFICATION },
+  }),
   other: {
     "msapplication-config": "/browserconfig.xml",
   },

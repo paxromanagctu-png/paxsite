@@ -1,11 +1,12 @@
 import LibraryView from "@/components/content-views/LibraryView";
 import { getPageContent } from "@/lib/content/getPageContent";
+import { pageMeta } from "@/lib/seo";
 
 export const revalidate = 60;
 
 export async function generateMetadata() {
   const c = await getPageContent("library");
-  return { title: c["library.seo.title"], description: c["library.seo.description"] };
+  return pageMeta("/library", c["library.seo.title"], c["library.seo.description"]);
 }
 
 export default async function Page() {

@@ -1,12 +1,13 @@
 import AboutView from "@/components/content-views/AboutView";
 import { getPageContent } from "@/lib/content/getPageContent";
+import { pageMeta } from "@/lib/seo";
 import { getPageData } from "@/lib/content/pageData";
 
 export const revalidate = 60;
 
 export async function generateMetadata() {
   const c = await getPageContent("about");
-  return { title: c["about.seo.title"], description: c["about.seo.description"] };
+  return pageMeta("/about", c["about.seo.title"], c["about.seo.description"]);
 }
 
 export default async function Page() {

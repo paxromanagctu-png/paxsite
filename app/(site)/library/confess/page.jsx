@@ -1,6 +1,12 @@
 import Link from "next/link";
 
-export const metadata = { title: "The Confessions of St. Augustine" };
+import { pageMeta } from "@/lib/seo";
+
+export const metadata = pageMeta(
+  "/library/confess",
+  "The Confessions of St. Augustine",
+  "Read The Confessions of St. Augustine online, free, in the Pax Romana GCTU spiritual library.",
+);
 
 export default function Page() {
   return (

@@ -1,7 +1,7 @@
 import LoginForm from "@/components/LoginForm";
 import { getPageContent } from "@/lib/content/getPageContent";
 
-export const metadata = { title: "Log In" };
+export const metadata = { title: "Log In", robots: { index: false } };
 
 export default async function Page({ searchParams }) {
   const { ended, again } = await searchParams;

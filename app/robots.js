@@ -1,12 +1,13 @@
-export default function robots() {
-  const baseUrl = (process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXTAUTH_URL || "https://paxromanagctu.com").trim().replace(/\/+$/, "");
+import { SITE_URL } from "@/lib/seo";
 
+export default function robots() {
   return {
     rules: {
       userAgent: "*",
       allow: "/",
-      disallow: ["/portal/", "/api/", "/preview/"],
+      disallow: ["/portal/", "/api/", "/preview/", "/l/"],
     },
-    sitemap: `${baseUrl}/sitemap.xml`,
+    sitemap: `${SITE_URL}/sitemap.xml`,
+    host: SITE_URL,
   };
 }

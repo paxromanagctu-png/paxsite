@@ -1,4 +1,10 @@
-export const metadata = { title: "Daily Prayers & Readings" };
+import { pageMeta } from "@/lib/seo";
+
+export const metadata = pageMeta(
+  "/library/daily-prayers",
+  "Daily Prayers & Readings",
+  "Today's Mass readings and daily prayers, updated every day, from the Pax Romana GCTU spiritual library.",
+);
 export const dynamic = "force-dynamic"; // always fetch fresh — content changes daily
 
 function todayInAccra() {
