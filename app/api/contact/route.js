@@ -33,7 +33,7 @@ export async function POST(request) {
     return NextResponse.json({ error: "Please check the highlighted fields.", errors }, { status: 400 });
   }
 
-  const limited = await rateLimit(`contact:${clientIp(request)}`, 5, 60 * 60);
+  const limited = await rateLimit(`contact:${clientIp(request)}`, 20, 60 * 60);
   if (!limited.ok) {
     return NextResponse.json({ error: "You've sent several messages already. Please try again a little later." }, { status: 429 });
   }

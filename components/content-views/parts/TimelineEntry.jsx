@@ -1,6 +1,6 @@
 // One milestone on the Our History timeline (alternating sides by `index`).
 // Must sit inside a `relative timeline-line` container. Also used by the admin editor's preview.
-import { deliveryUrl } from "@/lib/content/images";
+import { sizedUrl, sizedSrcSet } from "@/lib/content/images";
 
 function EntryText({ entry }) {
   return (
@@ -37,7 +37,7 @@ export default function TimelineEntry({ entry, index = 0 }) {
                 loading="lazy"
                 decoding="async"
                 className="w-full max-w-[300px] h-[200px] object-cover rounded-xl shadow-lg border border-surface-variant ml-auto"
-                src={deliveryUrl(entry.photoUrl)}
+                src={sizedUrl(entry.photoUrl, 600)} srcSet={sizedSrcSet(entry.photoUrl, [300, 600])} sizes="300px"
                 alt={entry.title}
               />
             )}
@@ -62,7 +62,7 @@ export default function TimelineEntry({ entry, index = 0 }) {
                 loading="lazy"
                 decoding="async"
                 className="w-full max-w-[300px] h-[200px] object-cover rounded-xl shadow-lg border border-surface-variant"
-                src={deliveryUrl(entry.photoUrl)}
+                src={sizedUrl(entry.photoUrl, 600)} srcSet={sizedSrcSet(entry.photoUrl, [300, 600])} sizes="300px"
                 alt={entry.title}
               />
             )}

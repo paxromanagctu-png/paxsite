@@ -8,7 +8,7 @@ const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export async function POST(request) {
   try {
-    const limited = await rateLimit(`newsletter:${clientIp(request)}`, 10, 60 * 60);
+    const limited = await rateLimit(`newsletter:${clientIp(request)}`, 30, 60 * 60);
     if (!limited.ok) return NextResponse.json({ error: "Too many sign-ups from this network. Please try again later." }, { status: 429 });
 
     const body = await request.json().catch(() => ({}));

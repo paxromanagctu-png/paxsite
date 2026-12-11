@@ -5,6 +5,7 @@
 // Data comes from lib/gallery.js getPublicGallery(): { albums, photos, categories }.
 import { useEffect, useMemo, useRef, useState } from "react";
 import PhotoViewer from "@/components/PhotoViewer";
+import { sizedUrl, sizedSrcSet } from "@/lib/content/images";
 
 const DEFAULT_LABELS = {
   all: "All",
@@ -117,7 +118,9 @@ export default function GalleryAlbums({ albums = [], photos = [], categories = [
                   ) : (
                     album.cover && (
                       <img
-                        src={album.cover.src}
+                        src={sizedUrl(album.cover.src, 800)}
+                        srcSet={sizedSrcSet(album.cover.src, [400, 800])}
+                        sizes="(min-width: 1024px) 400px, (min-width: 640px) 50vw, 100vw"
                         alt={album.name}
                         loading="lazy"
                         decoding="async"
@@ -193,7 +196,9 @@ export default function GalleryAlbums({ albums = [], photos = [], categories = [
               <img
                 className="w-full h-auto object-cover transform group-hover:scale-105 transition-transform duration-500"
                 alt={item.caption || selected.name}
-                src={item.src}
+                src={sizedUrl(item.src, 800)}
+                srcSet={sizedSrcSet(item.src)}
+                sizes="(min-width: 1024px) 400px, (min-width: 768px) 50vw, 100vw"
                 loading="lazy"
                 decoding="async"
                 draggable={false}

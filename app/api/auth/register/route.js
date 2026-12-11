@@ -9,7 +9,7 @@ import { rateLimit, clientIp } from "@/lib/rateLimit";
 
 export async function POST(request) {
   try {
-    const limited = await rateLimit(`register:${clientIp(request)}`, 10, 60 * 60);
+    const limited = await rateLimit(`register:${clientIp(request)}`, 100, 60 * 60);
     if (!limited.ok) {
       return NextResponse.json({ error: "Too many registrations from this network. Please try again later." }, { status: 429 });
     }

@@ -1,3 +1,4 @@
+import { unstable_cache } from "next/cache";
 import { pageMeta } from "@/lib/seo";
 
 export const metadata = pageMeta(
@@ -5,7 +6,7 @@ export const metadata = pageMeta(
   "Daily Prayers & Readings",
   "Today's Mass readings and daily prayers, updated every day, from the Pax Romana GCTU spiritual library.",
 );
-export const dynamic = "force-dynamic"; // always fetch fresh — content changes daily
+export const dynamic = "force-dynamic"; // the date is worked out on every visit…
 
 function todayInAccra() {
   // Ghana is UTC+0 (no DST), but computing explicitly avoids any surprises
@@ -21,14 +22,24 @@ function todayInAccra() {
   return { year: get("year"), month: get("month"), day: get("day") };
 }
 
+// …but each day's readings are fetched from the readings site once and then
+// remembered (the address includes the date, so tomorrow is a new entry). Before,
+// every visitor caused two calls to that site; under load the page took over a second.
+// A failed fetch throws, so it isn't remembered and the next visitor tries again.
+const fetchJson = unstable_cache(
+  async (url) => {
+    const res = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(8000) });
+    if (res.status === 404) return null; // no readings published for that day
+    if (!res.ok) throw new Error(`readings ${res.status}`);
+    return res.json();
+  },
+  ["daily-readings"],
+  { revalidate: 60 * 60 * 24 },
+);
+
 async function getReadings(year, monthDay) {
   try {
-    const res = await fetch(
-      `https://cpbjr.github.io/catholic-readings-api/readings/${year}/${monthDay}.json`,
-      { cache: "no-store" }
-    );
-    if (!res.ok) return null;
-    return res.json();
+    return await fetchJson(`https://cpbjr.github.io/catholic-readings-api/readings/${year}/${monthDay}.json`);
   } catch {
     return null;
   }
@@ -36,13 +47,8 @@ async function getReadings(year, monthDay) {
 
 async function getCelebration(year, monthDay) {
   try {
-    const res = await fetch(
-      `https://cpbjr.github.io/catholic-readings-api/liturgical-calendar/${year}/${monthDay}.json`,
-      { cache: "no-store" }
-    );
-    if (!res.ok) return null;
-    const data = await res.json();
-    return data.celebration ?? null;
+    const data = await fetchJson(`https://cpbjr.github.io/catholic-readings-api/liturgical-calendar/${year}/${monthDay}.json`);
+    return data?.celebration ?? null;
   } catch {
     return null;
   }

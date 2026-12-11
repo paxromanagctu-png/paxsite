@@ -2,7 +2,6 @@ import "./globals.css";
 import AuthProvider from "@/components/AuthProvider";
 import OrganizationSchema from "@/components/OrganizationSchema";
 import localFont from "next/font/local";
-import { ICON_FONT_URL } from "@/lib/iconFont";
 import { SITE_URL } from "@/lib/seo";
 
 // Fonts are stored in the project (app/fonts, from Fontsource, OFL licence), only the
@@ -25,6 +24,14 @@ const playfair = localFont({
   ],
   variable: "--font-playfair",
   display: "swap",
+});
+// Icons: only the ones the site uses (scripts/icons.mjs keeps this file up to date).
+// "block" hides icon names like "arrow_forward" for the moment before the font loads.
+const icons = localFont({
+  src: "./fonts/material-symbols.woff2",
+  variable: "--font-icons",
+  display: "block",
+  adjustFontFallback: false,
 });
 
 // The public address (lib/seo.js). Preview deployments use their own address so
@@ -78,6 +85,8 @@ export const metadata = {
   }),
   other: {
     "msapplication-config": "/browserconfig.xml",
+    // Bing Webmaster Tools check. Public by design; leave it in so the site stays verified.
+    "msvalidate.01": "04A47CC26B9B6416C7D77667B76719E2",
   },
 };
 
@@ -87,13 +96,7 @@ export const viewport = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en" className={`scroll-smooth ${inter.variable} ${playfair.variable}`}>
-      <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        {/* Only the icons the site uses (see scripts/icons.mjs) */}
-        <link rel="stylesheet" href={ICON_FONT_URL} />
-      </head>
+    <html lang="en" className={`scroll-smooth ${inter.variable} ${playfair.variable} ${icons.variable}`}>
       <body className="bg-background text-on-background font-body-md antialiased">
         <OrganizationSchema baseUrl={baseUrl} />
         <AuthProvider>{children}</AuthProvider>

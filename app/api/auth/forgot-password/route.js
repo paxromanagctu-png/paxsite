@@ -13,7 +13,7 @@ export async function POST(request) {
   const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
   if (!EMAIL.test(email)) return NextResponse.json({ error: "Please enter a valid email address." }, { status: 400 });
 
-  const [byIp, byEmail] = await Promise.all([rateLimit(`reset-ip:${clientIp(request)}`, 10, 3600), rateLimit(`reset:${email}`, 3, 3600)]);
+  const [byIp, byEmail] = await Promise.all([rateLimit(`reset-ip:${clientIp(request)}`, 30, 3600), rateLimit(`reset:${email}`, 3, 3600)]);
   if (!byIp.ok) return NextResponse.json({ error: "Too many requests. Please try again later." }, { status: 429 });
   if (!byEmail.ok) return NextResponse.json(DONE); // quietly stop repeat emails to one inbox
 

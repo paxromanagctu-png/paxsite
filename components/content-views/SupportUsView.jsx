@@ -1,7 +1,7 @@
 // Support Us page markup. Pure: renders from `content` (editable text).
 // Section ids must match the `anchor` of each group in lib/content/definitions/support-us.js.
 import DonateForm from "@/components/DonateForm";
-import { deliveryUrl, parseAmounts } from "@/lib/content/images";
+import { sizedUrl, sizedSrcSet, parseAmounts } from "@/lib/content/images";
 
 export default function SupportUsView({ content: c }) {
   return (
@@ -19,7 +19,7 @@ export default function SupportUsView({ content: c }) {
           </h1>
           <p className="font-body-lg text-body-lg text-on-surface-variant max-w-lg whitespace-pre-line">{c["support-us.intro.body"]}</p>
           <div className="relative h-64 md:h-80 w-full rounded-xl overflow-hidden shadow-sm mt-stack-md bg-primary-container">
-            <img fetchPriority="high" className="absolute inset-0 w-full h-full object-cover" alt="Pax Romana GCTU students" src={deliveryUrl(c["support-us.intro.image"])} />
+            <img fetchPriority="high" className="absolute inset-0 w-full h-full object-cover" alt="Pax Romana GCTU students" src={sizedUrl(c["support-us.intro.image"], 1200)} srcSet={sizedSrcSet(c["support-us.intro.image"], [480, 800, 1200])} sizes="(min-width: 768px) 600px, 100vw" />
             <div className="absolute inset-0 bg-gradient-to-t from-primary/60 to-transparent mix-blend-multiply"></div>
           </div>
         </div>

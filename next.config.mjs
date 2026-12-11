@@ -17,8 +17,8 @@ const PAYSTACK = "https://*.paystack.co https://*.paystack.com";
 const csp = {
   "default-src": ["'self'"],
   "script-src": ["'self'", "'unsafe-inline'", PAYSTACK, ...(isProd ? [] : ["'unsafe-eval'"]), ...(isPreview ? ["https://vercel.live"] : [])],
-  "style-src": ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com", PAYSTACK],
-  "font-src": ["'self'", "data:", "https://fonts.gstatic.com", ...(isPreview ? ["https://vercel.live"] : [])],
+  "style-src": ["'self'", "'unsafe-inline'", PAYSTACK],
+  "font-src": ["'self'", "data:", ...(isPreview ? ["https://vercel.live"] : [])],
   "img-src": ["'self'", "data:", "blob:", "https://res.cloudinary.com", PAYSTACK, ...(isPreview ? ["https://vercel.live", "https://vercel.com"] : [])],
   "media-src": ["'self'", "blob:", "https://res.cloudinary.com"],
   "connect-src": ["'self'", PAYSTACK, ...(isProd ? [] : ["ws:", "wss:"]), ...(isPreview ? ["https://vercel.live", "wss://ws-us3.pusher.com"] : [])],

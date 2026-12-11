@@ -2,7 +2,7 @@
 // Section ids must match the `anchor` of each group in lib/content/definitions/library.js.
 import Link from "next/link";
 import NewsletterForm from "@/components/NewsletterForm";
-import { deliveryUrl } from "@/lib/content/images";
+import { sizedUrl, sizedSrcSet } from "@/lib/content/images";
 
 const CARD_ICONS = ["volunteer_activism", "auto_stories", "music_note", "groups"];
 
@@ -40,7 +40,7 @@ export default function LibraryView({ content: c }) {
             <p className="font-body-lg text-body-lg text-on-surface-variant max-w-xl whitespace-pre-line">{c["library.hero.body"]}</p>
           </div>
           <div className="relative h-56 md:h-80 rounded-2xl bg-primary overflow-hidden flex items-center justify-center shadow-[0px_10px_30px_rgba(26,43,76,0.15)]">
-            <img fetchPriority="high" src={deliveryUrl(c["library.hero.image"])} alt="" className="absolute inset-0 w-full h-full object-cover" />
+            <img fetchPriority="high" src={sizedUrl(c["library.hero.image"], 1200)} srcSet={sizedSrcSet(c["library.hero.image"], [480, 800, 1200])} sizes="(min-width: 768px) 600px, 100vw" alt="" className="absolute inset-0 w-full h-full object-cover" />
             <span className="material-symbols-outlined relative z-10 text-[140px] text-secondary/40" style={{ fontVariationSettings: "'FILL' 1" }}>
               auto_stories
             </span>
@@ -137,7 +137,7 @@ export default function LibraryView({ content: c }) {
           <div className="bg-surface-container-lowest rounded-xl shadow-[0px_10px_30px_rgba(26,43,76,0.12)] overflow-hidden flex flex-col md:flex-row items-stretch">
             <div className="w-full md:w-2/5 min-h-[300px] relative bg-primary flex items-center justify-center">
               {c["library.featured.image"] ? (
-                <img loading="lazy" decoding="async" className="absolute inset-0 w-full h-full object-cover" alt={c["library.featured.title"]} src={deliveryUrl(c["library.featured.image"])} />
+                <img loading="lazy" decoding="async" className="absolute inset-0 w-full h-full object-cover" alt={c["library.featured.title"]} src={sizedUrl(c["library.featured.image"], 800)} srcSet={sizedSrcSet(c["library.featured.image"], [480, 800])} sizes="(min-width: 768px) 520px, 100vw" />
               ) : (
                 <span className="material-symbols-outlined text-[120px] text-secondary-fixed/60" style={{ fontVariationSettings: "'FILL' 1" }}>
                   menu_book

@@ -7,8 +7,10 @@
 // previous photo isn't taken by the browser as "go back a page".
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { thumbnailUrl } from "@/lib/content/images";
+import { sizedUrl, thumbnailUrl } from "@/lib/content/images";
 
+// Big enough for a full-screen photo on a phone or laptop, far smaller than the camera original.
+const VIEW_WIDTH = 1600;
 const SWIPE_PX = 50;
 const CLOSE_MS = 220; // matches .viewer-closing in globals.css
 const reducedMotion = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -64,7 +66,7 @@ export default function PhotoViewer({ items, index, title = "", onIndex, onClose
   useEffect(() => {
     for (const step of [1, -1]) {
       const next = items[(index + step + count) % count];
-      if (next && next.resourceType !== "video") new Image().src = next.src;
+      if (next && next.resourceType !== "video") new Image().src = sizedUrl(next.src, VIEW_WIDTH);
     }
     stripRef.current?.querySelector(`[data-i="${index}"]`)?.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
   }, [index]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -145,7 +147,7 @@ export default function PhotoViewer({ items, index, title = "", onIndex, onClose
         ) : (
           <img
             key={item.id}
-            src={item.src}
+            src={sizedUrl(item.src, VIEW_WIDTH)}
             alt={item.caption || title}
             draggable={false}
             // Already in the browser's cache? Then it's loaded at once (onLoad can be missed).

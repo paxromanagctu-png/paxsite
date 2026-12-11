@@ -8,7 +8,7 @@ import { logActivity } from "@/lib/activity";
 import { rateLimit, clientIp, clearRateLimit } from "@/lib/rateLimit";
 
 export async function POST(request) {
-  const limited = await rateLimit(`reset-use:${clientIp(request)}`, 20, 3600);
+  const limited = await rateLimit(`reset-use:${clientIp(request)}`, 50, 3600);
   if (!limited.ok) return NextResponse.json({ error: "Too many attempts. Please try again later." }, { status: 429 });
 
   const { token, password } = await request.json().catch(() => ({}));

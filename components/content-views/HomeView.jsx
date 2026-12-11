@@ -3,7 +3,7 @@
 // Section ids must match the `anchor` of each group in lib/content/definitions/home.js.
 import Link from "next/link";
 import HeroSlideshow from "@/components/HeroSlideshow";
-import { parseImageList, deliveryUrl } from "@/lib/content/images";
+import { parseImageList, deliveryUrl, sizedUrl, sizedSrcSet } from "@/lib/content/images";
 
 // Bento layout slots for up to five photos.
 const PHOTO_SLOTS = ["col-span-2 row-span-2", "", "", "", "col-span-2"];
@@ -89,7 +89,9 @@ export default function HomeView({ content: c, data = {} }) {
               decoding="async"
               className="object-cover object-bottom w-full h-full transition-transform duration-700 ease-out group-hover:scale-110"
               alt="Pax Romana GCTU members at worship"
-              src={deliveryUrl(c["home.mission.image"])}
+              src={sizedUrl(c["home.mission.image"], 1200)}
+              srcSet={sizedSrcSet(c["home.mission.image"], [480, 800, 1200])}
+              sizes="(min-width: 768px) 600px, 100vw"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-primary/40 to-transparent"></div>
           </div>
@@ -209,7 +211,9 @@ export default function HomeView({ content: c, data = {} }) {
                 <img
                   className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
                   alt={photo.caption || photo.eventName || "Pax Romana GCTU fellowship"}
-                  src={photo.src}
+                  src={sizedUrl(photo.src, 800)}
+                  srcSet={sizedSrcSet(photo.src, [400, 800, 1200])}
+                  sizes={i === 0 ? "(min-width: 768px) 800px, 100vw" : "(min-width: 768px) 400px, 50vw"}
                   loading="lazy"
                   decoding="async"
                 />

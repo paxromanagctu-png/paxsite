@@ -430,7 +430,9 @@ Then open the Actions tab → "Database backup" → **Run workflow** to make the
 
 ## 15. Common tasks
 
-**Add a new icon.** Icons are Material Symbols, used as `<span className="material-symbols-outlined">icon_name</span>`. The site loads a font containing only the icons it uses. After adding a new one, run `npm run icons` (builds do it automatically), or it shows as text such as "account_balance".
+**Add a new icon.** Icons are Material Symbols, used as `<span className="material-symbols-outlined">icon_name</span>`. The site serves its own font file (`app/fonts/material-symbols.woff2`) containing only the icons it uses. After adding a new one, run `npm run icons` on your computer (it downloads a new font file) and **commit `app/fonts/material-symbols.woff2` and `lib/iconFont.js`**, or the icon shows as text such as "account_balance". Builds re-check the list but never need the internet when nothing changed.
+
+**Photo sizes.** Public pages ask Cloudinary for photos at the width they're shown (`sizedUrl` / `sizedSrcSet` in `lib/content/images.js`), never the camera original. Use them for any new public image.
 
 **Make some text editable.** See "Editable content" in section 12. Then run `npm run check:content`.
 
@@ -440,7 +442,7 @@ Then open the Actions tab → "Database backup" → **Run workflow** to make the
 
 **Create the first admin on a fresh database.** Run `node prisma/seed.js` (with the settings loaded). Without `SEED_ADMIN_PASSWORD` it prints a one-time password; change it at once from Admins & Password.
 
-**Search engines (SEO).** Each public page sets its title and description in Content Management (the "Search result" fields) and calls `pageMeta(path, title, description)` from `lib/seo.js`. That adds the canonical address (so Google treats `paxsite-delta.vercel.app` and the real domain as one site) and the WhatsApp/Facebook preview. **A new public page** needs `pageMeta(...)` and a line in `app/sitemap.js`; a private page needs `robots: { index: false }`. `components/OrganizationSchema.jsx` tells Google the society's name, logo, email and its social links (Contact page and footer). Google Search Console is verified by a DNS TXT record at Hostinger; check it now and then for errors (Pages report). After a big change, use **URL inspection → Request indexing**.
+**Search engines (SEO).** Each public page sets its title and description in Content Management (the "Search result" fields) and calls `pageMeta(path, title, description)` from `lib/seo.js`. That adds the canonical address (so Google treats `paxsite-delta.vercel.app` and the real domain as one site) and the WhatsApp/Facebook preview. **A new public page** needs `pageMeta(...)` and a line in `app/sitemap.js`; a private page needs `robots: { index: false }`. `components/OrganizationSchema.jsx` tells Google the society's name, logo, email and its social links (Contact page and footer). Google Search Console is verified by a DNS TXT record at Hostinger; check it now and then for errors (Pages report). After a big change, use **URL inspection → Request indexing**. `app/llms.txt/route.js` serves `/llms.txt`, a plain-text summary of the society and its pages for AI assistants (ChatGPT, Copilot, Claude…). It reads the same page descriptions, contact details and social links from Content Management and refreshes hourly; **a new public page** should get a line there too.
 
 **Someone is locked out.**
 - **Forgotten password:** they use `/forgot-password`.
@@ -452,7 +454,8 @@ Then open the Actions tab → "Database backup" → **Run workflow** to make the
 | Problem | Likely cause |
 |---|---|
 | Dev server: "Cannot find module 'tailwindcss'" | Development packages skipped: `npm install --include=dev` |
-| Icon names show as words | Run `npm run icons` |
+| "Too many attempts" for many students at once | Sign-in counts only *failed* attempts per network (100 per 15 min) and 5 per account; see `docs/LOAD_TEST_REPORT.md`. Rate-limit counters are in the `rate_limits` table and clear themselves. |
+| Icon names show as words | Run `npm run icons`, then commit `app/fonts/material-symbols.woff2` and `lib/iconFont.js` |
 | Emails don't arrive | SMTP settings; check the Vercel function logs for `[mail]` errors |
 | Payments succeed on Paystack but don't appear | Webhook URL not set in Paystack, or keys in the wrong mode (test or live) |
 | Daily job doesn't run (no reminders) | `CRON_SECRET` missing or shorter than 16 characters |

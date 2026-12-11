@@ -19,7 +19,7 @@ export async function POST(request) {
   // Honeypot: real people never fill the hidden "website" field.
   if (data.website) return NextResponse.json({ ok: true });
 
-  const limited = await rateLimit(`history:${clientIp(request)}`, 5, 60 * 60);
+  const limited = await rateLimit(`history:${clientIp(request)}`, 20, 60 * 60);
   if (!limited.ok) {
     return NextResponse.json({ error: "Too many submissions. Please try again later." }, { status: 429 });
   }
